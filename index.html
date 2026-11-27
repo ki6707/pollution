@@ -1,635 +1,1036 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>AQI & HCHO Monitor</title>
+<!--
+  AQI & HCHO Monitor: Tamil Nadu  (HTML + CSS + JavaScript, single file)
+  Run     : double-click this file to open it in a modern browser
+  Offline : add ?offline to the end of the address to use sample data
+  Data    : Open-Meteo.com (CAMS model estimates, not CPCB stations), free for non-commercial use
+-->
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AQI Monitor Tamil Nadu</title>
 <style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-:root{
-  --bg:#0b1622;--s0:#0f1e2e;--s1:#142434;--s2:#1a2d40;
-  --border:rgba(255,255,255,0.08);--border-strong:rgba(255,255,255,0.14);
-  --text:#e8edf2;--muted:#536a80;--sub:#8fa5bc;
-  --accent:#2a78d6;--radius:8px;
-  --font:'Segoe UI',system-ui,sans-serif;
-}
-body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
-#screen-location{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;}
-.brand-badge{display:inline-block;background:#0f6e56;color:#9fe1cb;font-size:11px;font-weight:700;letter-spacing:0.1em;padding:4px 14px;border-radius:20px;margin-bottom:20px;}
-.screen-title{font-size:28px;font-weight:700;margin-bottom:8px;line-height:1.2;}
-.screen-sub{font-size:14px;color:var(--sub);margin-bottom:36px;max-width:420px;}
-.location-card{background:var(--s1);border:1px solid var(--border-strong);border-radius:16px;padding:28px;width:100%;max-width:480px;text-align:left;}
-.loc-section-label{font-size:11px;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;}
-.district-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px;}
-.dist-btn{padding:10px 6px;border-radius:var(--radius);border:1px solid var(--border);background:var(--s0);color:var(--sub);font-size:12px;cursor:pointer;transition:all 0.15s;text-align:center;}
-.dist-btn:hover{background:var(--s2);border-color:var(--border-strong);color:var(--text);}
-.dist-btn.selected{background:rgba(42,120,214,0.15);border-color:rgba(42,120,214,0.5);color:#6ab0f5;font-weight:600;}
-.or-divider{display:flex;align-items:center;gap:10px;margin:16px 0;font-size:12px;color:var(--muted);}
-.or-divider::before,.or-divider::after{content:'';flex:1;height:1px;background:var(--border);}
-.loc-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border-radius:var(--radius);border:1px solid var(--border-strong);background:var(--s0);color:var(--sub);font-size:13px;cursor:pointer;transition:all 0.15s;}
-.loc-btn:hover{background:var(--s2);color:var(--text);}
-.loc-btn svg{width:16px;height:16px;flex-shrink:0;}
-.loc-btn.detecting{color:var(--accent);border-color:rgba(42,120,214,0.4);}
-.loc-detected{display:none;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius);background:rgba(27,175,122,0.1);border:1px solid rgba(27,175,122,0.3);font-size:13px;color:#9fe1cb;margin-top:10px;}
-.loc-detected svg{width:14px;height:14px;flex-shrink:0;}
-.loc-error{display:none;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius);background:rgba(208,59,59,0.1);border:1px solid rgba(208,59,59,0.3);font-size:13px;color:#f09595;margin-top:10px;}
-.loc-error svg{width:14px;height:14px;flex-shrink:0;}
-.loc-warning{display:none;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:var(--radius);background:rgba(237,161,0,0.1);border:1px solid rgba(237,161,0,0.3);font-size:12px;line-height:1.5;color:#fad060;margin-top:10px;}
-.loc-warning svg{width:14px;height:14px;flex-shrink:0;margin-top:2px;}
-.proceed-btn{width:100%;margin-top:20px;padding:13px;border-radius:var(--radius);border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.15s;display:flex;align-items:center;justify-content:center;gap:8px;}
-.proceed-btn:hover{background:#1a68c6;}
-.proceed-btn:disabled{background:var(--s2);color:var(--muted);cursor:not-allowed;}
-.proceed-btn svg{width:16px;height:16px;}
-#screen-ranking{display:none;min-height:100vh;padding:24px;max-width:700px;margin:0 auto;}
-#screen-forecast{display:none;min-height:100vh;padding:24px;max-width:700px;margin:0 auto;}
-.back-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:none;border:none;cursor:pointer;padding:0;margin-bottom:20px;transition:color 0.15s;}
-.back-btn:hover{color:var(--text);}
-.back-btn svg{width:14px;height:14px;}
-.step-header{margin-bottom:24px;}
-.step-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:0.1em;padding:3px 10px;border-radius:20px;background:rgba(42,120,214,0.15);color:#6ab0f5;margin-bottom:10px;text-transform:uppercase;}
-.step-title{font-size:22px;font-weight:700;margin-bottom:6px;}
-.step-sub{font-size:13px;color:var(--sub);}
-.overall-aqi{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;gap:20px;}
-.aqi-big{font-size:52px;font-weight:800;line-height:1;}
-.aqi-info{flex:1;}
-.aqi-level{font-size:18px;font-weight:700;margin-bottom:4px;}
-.aqi-district{font-size:13px;color:var(--sub);}
-.aqi-time{font-size:11px;color:var(--muted);margin-top:4px;}
-.section-label{font-size:11px;font-weight:700;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase;margin:20px 0 10px;display:flex;align-items:center;gap:8px;}
-.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
-.pollutant-list{display:flex;flex-direction:column;gap:8px;margin-bottom:4px;}
-.poll-row{background:var(--s1);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.poll-rank{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;}
-.poll-name{font-size:13px;font-weight:600;flex:1;min-width:40px;}
-.poll-bar-wrap{width:100px;height:6px;background:var(--s0);border-radius:3px;overflow:hidden;flex-shrink:0;}
-.poll-bar{height:100%;border-radius:3px;transition:width 1s ease;}
-.poll-val{font-size:13px;font-weight:700;width:52px;text-align:right;flex-shrink:0;}
-.poll-unit{font-size:10px;color:var(--muted);width:48px;flex-shrink:0;}
-.poll-status{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;flex-shrink:0;}
-.hotspot-list{display:flex;flex-direction:column;gap:8px;}
-.hs-row{background:var(--s1);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:background 0.15s,border-color 0.15s;}
-.hs-row:hover{background:var(--s2);border-color:var(--border-strong);}
-.hs-rank-num{font-size:20px;font-weight:800;width:28px;flex-shrink:0;}
-.hs-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
-.hs-info{flex:1;min-width:0;}
-.hs-name{font-size:13px;font-weight:600;}
-.hs-type{font-size:11px;color:var(--muted);}
-.hs-conc{font-size:14px;font-weight:700;flex-shrink:0;}
-.hs-unit{font-size:10px;color:var(--muted);}
-.hs-badge{font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;flex-shrink:0;letter-spacing:0.05em;}
-.next-btn{width:100%;margin-top:24px;padding:13px;border-radius:var(--radius);border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.15s;display:flex;align-items:center;justify-content:center;gap:8px;}
-.next-btn:hover{background:#1a68c6;}
-.next-btn svg{width:16px;height:16px;}
-.forecast-list{display:flex;flex-direction:column;gap:10px;}
-.forecast-card{background:var(--s1);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color 0.2s;}
-.forecast-card.expanded{border-color:var(--border-strong);}
-.fc-header{padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;user-select:none;}
-.fc-header:hover{background:var(--s2);}
-.fc-time{font-size:13px;font-weight:600;flex:1;}
-.fc-aqi-pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;flex-shrink:0;}
-.fc-arrow{color:var(--muted);transition:transform 0.25s;flex-shrink:0;}
-.fc-arrow svg{width:14px;height:14px;display:block;}
-.forecast-card.expanded .fc-arrow{transform:rotate(180deg);}
-.fc-body{display:none;padding:14px 16px 16px;border-top:1px solid var(--border);}
-.forecast-card.expanded .fc-body{display:block;}
-.fc-body-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
-.fc-stat{background:var(--s0);border-radius:6px;padding:10px 12px;}
-.fc-stat-label{font-size:10px;color:var(--muted);margin-bottom:4px;}
-.fc-stat-val{font-size:15px;font-weight:700;}
-.reason-section{margin-top:4px;}
-.reason-label{font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--muted);text-transform:uppercase;margin-bottom:8px;}
-.reason-list{display:flex;flex-direction:column;gap:6px;}
-.reason-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.5;}
-.reason-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
-.reason-text{color:var(--sub);}
-.reason-text strong{color:var(--text);}
-.health-advisory{margin-top:10px;padding:10px 12px;border-radius:6px;font-size:12px;line-height:1.5;border-left:3px solid;}
-.screen{animation:fadein 0.4s ease;}
-@keyframes fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-::-webkit-scrollbar{width:5px;}
-::-webkit-scrollbar-track{background:var(--bg);}
-::-webkit-scrollbar-thumb{background:var(--s2);border-radius:3px;}
-.live-dot{width:7px;height:7px;border-radius:50%;background:#0ca30c;display:inline-block;animation:lp 2s ease-in-out infinite;margin-right:4px;}
-@keyframes lp{0%,100%{opacity:1}50%{opacity:0.4}}
-</style>
-</head>
-<body>
-
-<div id="screen-location" class="screen">
-  <div class="brand-badge">ISRO · ESA · NASA SATELLITE MONITOR</div>
-  <h1 class="screen-title">AQI & HCHO<br>Hotspot Detection</h1>
-  <p class="screen-sub">Enter your district or share your location to get real-time air quality data, pollution hotspot rankings, and AI-powered forecasts.</p>
-  <div class="location-card">
-    <div class="loc-section-label">Select your district — Tamil Nadu</div>
-    <div class="district-grid">
-      <button class="dist-btn" onclick="selectDistrict('Trichy')">Trichy</button>
-      <button class="dist-btn" onclick="selectDistrict('Chennai')">Chennai</button>
-      <button class="dist-btn" onclick="selectDistrict('Coimbatore')">Coimbatore</button>
-      <button class="dist-btn" onclick="selectDistrict('Madurai')">Madurai</button>
-      <button class="dist-btn" onclick="selectDistrict('Cuddalore')">Cuddalore</button>
-      <button class="dist-btn" onclick="selectDistrict('Salem')">Salem</button>
-      <button class="dist-btn" onclick="selectDistrict('Vellore')">Vellore</button>
-      <button class="dist-btn" onclick="selectDistrict('Tirunelveli')">Tirunelveli</button>
-      <button class="dist-btn" onclick="selectDistrict('Thanjavur')">Thanjavur</button>
-    </div>
-    <div class="or-divider">or use current location</div>
-    <button class="loc-btn" id="loc-btn" onclick="detectLocation()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
-      Detect my current location
-    </button>
-    <div class="loc-detected" id="loc-detected">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-      <span id="loc-detected-text"></span>
-    </div>
-    <div class="loc-warning" id="loc-warning">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <span id="loc-warning-text"></span>
-    </div>
-    <div class="loc-error" id="loc-error">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <span id="loc-error-text"></span>
-    </div>
-    <button class="proceed-btn" id="proceed-btn" onclick="goToRanking()" disabled>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-      Analyse Air Quality
-    </button>
-  </div>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b1622;--card:#142434;--card2:#1a2d40;--line:#2a4056;--text:#e8edf2;--sub:#a9bdd1;--accent:#2167bd;--link:#7bb8f7;--warn:#ffd666}
+:root.light{--bg:#f3f6fa;--card:#fff;--card2:#e8eef5;--line:#cbd7e3;--text:#13212f;--sub:#44586c;--link:#175a9e;--warn:#6e4b00}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding-bottom:90px}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:900px;margin:auto;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:800;margin-right:auto}
+button,select,input{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;gap:4px;overflow-x:auto;width:100%}
+.tabs button{background:none;border-color:transparent;white-space:nowrap;color:var(--sub)}
+.tabs button[aria-current=page]{background:var(--accent);color:#fff}
+main{max-width:900px;margin:auto;padding:20px 16px}
+h1{font-size:22px;margin-bottom:4px}h2{font-size:15px;margin:22px 0 10px}
+.sub{color:var(--sub);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.grid .card{margin:0}
+.big{font-size:56px;font-weight:800;line-height:1}
+.pill{display:inline-block;padding:2px 10px;border-radius:20px;font-weight:700;font-size:13px;color:#08121c}
+.track{height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:8px}
+.track div{height:100%}
+#banner,#status{display:none;margin-top:12px;padding:10px 14px;border-radius:8px;border:1px solid var(--warn);color:var(--warn);font-size:14px}
+details summary{cursor:pointer;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+details ul{margin:10px 0 6px 20px;color:var(--sub);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--card2)}
+svg text{fill:var(--sub);font-size:12px}
+#chatToggle{position:fixed;right:16px;bottom:16px;z-index:10;border-radius:30px;padding:12px 18px;box-shadow:0 4px 18px #0006}
+#chat{position:fixed;right:16px;bottom:76px;z-index:10;width:min(340px,calc(100vw - 32px));height:min(440px,70vh);background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 8px 30px #0008}
+#chat[hidden]{display:none}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.msg{padding:8px 11px;border-radius:10px;background:var(--card2);max-width:88%;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px}
+#chips button{font-size:12px;padding:5px 9px;white-space:nowrap}
+#chatForm{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
+#chatText{flex:1;min-width:0}
+.out #app,.in #auth{display:none}
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+#authForm{width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
+#authForm label{font-size:14px;display:flex;flex-direction:column;gap:4px}
+#authForm label.check{flex-direction:row;align-items:center;gap:8px}
+#authForm [hidden]{display:none}
+#authError{color:var(--warn);font-size:14px;min-height:21px}
+.livebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%;font-size:13px;color:var(--sub)}
+.livebar button{padding:4px 10px}
+.livebar #who{margin-left:auto}
+.dot{width:9px;height:9px;border-radius:50%;background:#35c98f;animation:pulse 2s infinite}
+.dot.stale{background:#f3b62b;animation:none}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+#locbox{margin-top:12px}#locbox:empty{display:none}
+#locbox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#locbox input{flex:1;min-width:180px}#locbox a{color:var(--link)}
+.tnmap{display:block;width:100%;max-width:640px;margin:8px auto}
+.district{stroke:#0b1622;stroke-width:1.2;cursor:pointer}
+.district:hover,.district:focus{filter:brightness(1.2);stroke:#fff;stroke-width:2.5;outline:none}
+.tnmap text{pointer-events:none;text-anchor:middle;fill:#08121c}
+.tnmap .mapname{font-size:8.5px;font-weight:600}
+.tnmap .mapaqi{font-size:11px;font-weight:800}
+.tnmap text.sea{fill:var(--text)}
+.me{fill:#fff;stroke:#000;stroke-width:2;pointer-events:none}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.mapinfo{margin-top:10px;min-height:42px;font-weight:600}
+@media (max-width:520px){.tnmap .mapname{display:none}.tnmap .mapaqi{font-size:16px}}
+</style></head><body class="out">
+<div id="auth">
+<form id="authForm" class="card" novalidate>
+<h1>🌿 AQI Monitor</h1>
+<p class="sub" id="authTitle">Sign in to continue</p>
+<label>Username<input id="user" autocomplete="username" maxlength="20" autocapitalize="none"></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" maxlength="64"></label>
+<label id="confirmRow" hidden>Confirm password<input id="pass2" type="password" autocomplete="new-password" maxlength="64"></label>
+<label class="check"><input type="checkbox" id="remember"> Keep me signed in</label>
+<div id="authError" role="alert"></div>
+<button class="primary" id="authSubmit">Sign in</button>
+<button type="button" id="authSwitch">New user? Create an account</button>
+<p class="sub">Demo login: accounts are saved only in this browser. Do not use a real password.</p>
+</form>
 </div>
-
-<div id="screen-ranking" class="screen">
-  <button class="back-btn" onclick="goBack('location')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-    Back
-  </button>
-  <div class="step-header">
-    <div class="step-tag">Step 1 of 2 — Current Status</div>
-    <div class="step-title" id="rank-title">Air Quality Rankings</div>
-    <div class="step-sub"><span class="live-dot"></span><span id="rank-sub">Live data · Updated just now · Satellite + CPCB ground stations</span></div>
-  </div>
-  <div class="overall-aqi" id="overall-aqi-card">
-    <div><div class="aqi-big" id="rank-aqi-val">—</div></div>
-    <div class="aqi-info">
-      <div class="aqi-level" id="rank-aqi-level">—</div>
-      <div class="aqi-district" id="rank-aqi-district">—</div>
-      <div class="aqi-time">As of <span id="rank-time">—</span></div>
-    </div>
-  </div>
-  <div class="section-label">Pollutants — Ranked by severity</div>
-  <div class="pollutant-list" id="pollutant-list"></div>
-  <div class="section-label">HCHO Hotspots — Ranked by concentration</div>
-  <div class="hotspot-list" id="hotspot-list"></div>
-  <button class="next-btn" onclick="goToForecast()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-    See Future Predictions with Reasons
-  </button>
+<div id="app">
+<nav aria-label="Main"><div class="bar">
+<span class="brand">🌿 AQI Monitor · Tamil Nadu</span>
+<select id="district" aria-label="District"></select>
+<button id="locate">📍 Locate</button>
+<button id="theme" aria-label="Switch light or dark theme">◐</button>
+<div class="tabs" id="tabs"></div>
+<div class="livebar"><span class="dot" id="dot"></span><span id="clock"></span><span id="updated">Waiting for data…</span>
+<button id="refresh">↻ Refresh</button><span id="who"></span><button id="logout">Log out</button></div>
+</div></nav>
+<main>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="banner" role="alert">⚠ SAMPLE DATA: live data could not be loaded (or offline mode is on). These numbers are synthetic, not real air quality.</div>
+<div id="locbox" aria-live="polite"></div>
+<div id="view"></div>
+</main>
+<button id="chatToggle" class="primary" aria-expanded="false" aria-controls="chat">💬 Ask AI</button>
+<section id="chat" hidden aria-label="AI chat">
+<div id="log" aria-live="polite"></div><div id="chips"></div>
+<form id="chatForm"><input id="chatText" maxlength="300" placeholder="Ask about the air…" aria-label="Message" autocomplete="off"><button class="primary">Send</button></form>
+</section>
 </div>
-
-<div id="screen-forecast" class="screen">
-  <button class="back-btn" onclick="goBack('ranking')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-    Back to Rankings
-  </button>
-  <div class="step-header">
-    <div class="step-tag">Step 2 of 2 — Future Predictions</div>
-    <div class="step-title" id="fc-title">72-Hour AQI Forecast</div>
-    <div class="step-sub" id="fc-sub">XGBoost + LSTM model · Each prediction includes the reason why</div>
-  </div>
-  <div class="forecast-list" id="forecast-list"></div>
-  <div style="margin-top:24px;padding:16px;background:var(--s1);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--muted);line-height:1.7;text-align:center">
-    Predictions powered by <strong style="color:var(--sub)">XGBoost</strong> (AQI) + <strong style="color:var(--sub)">LSTM</strong> (time-series) · Trained on Sentinel-5P, CPCB, IMD weather data<br>
-    <strong style="color:var(--sub)">Model confidence: 91%</strong> · Next satellite overpass update in 3h 22m
-  </div>
-</div>
-
 <script>
-var selectedDistrict = null;
+'use strict';
+let bot;
+// add ?offline to the page address to force sample data
+const OFFLINE = new URLSearchParams(location.search).has('offline');
+const HORIZON = 72, PAST_DAYS = 92, CACHE_MS = 10 * 60 * 1000, HOUR = 3600 * 1000;
 
-var districtData = {
-  Trichy:      { aqi:167, level:'Moderate',    color:'#eda100', pm25:89,  pm10:142, no2:68, so2:44, co:1.8, o3:58 },
-  Chennai:     { aqi:142, level:'Moderate',    color:'#eda100', pm25:74,  pm10:118, no2:82, so2:28, co:1.4, o3:64 },
-  Coimbatore:  { aqi:98,  level:'Satisfactory',color:'#2a78d6', pm25:48,  pm10:82,  no2:44, so2:18, co:0.9, o3:42 },
-  Madurai:     { aqi:185, level:'Moderate',    color:'#eda100', pm25:96,  pm10:158, no2:74, so2:52, co:2.1, o3:61 },
-  Cuddalore:   { aqi:214, level:'Poor',        color:'#eb6834', pm25:112, pm10:178, no2:88, so2:68, co:2.6, o3:72 },
-  Salem:       { aqi:122, level:'Moderate',    color:'#eda100', pm25:62,  pm10:104, no2:56, so2:32, co:1.1, o3:48 },
-  Vellore:     { aqi:108, level:'Moderate',    color:'#eda100', pm25:54,  pm10:92,  no2:48, so2:24, co:1.0, o3:44 },
-  Tirunelveli: { aqi:76,  level:'Satisfactory',color:'#2a78d6', pm25:36,  pm10:64,  no2:32, so2:14, co:0.7, o3:38 },
-  Thanjavur:   { aqi:134, level:'Moderate',    color:'#eda100', pm25:68,  pm10:112, no2:58, so2:36, co:1.3, o3:52 }
+// District headquarters (approximate latitude, longitude)
+const DISTRICTS = {
+  "Ariyalur": [11.14, 79.08],
+  "Chengalpattu": [12.69, 79.98],
+  "Chennai": [13.08, 80.27],
+  "Coimbatore": [11.02, 76.96],
+  "Cuddalore": [11.75, 79.77],
+  "Dharmapuri": [12.13, 78.16],
+  "Dindigul": [10.36, 77.97],
+  "Erode": [11.34, 77.72],
+  "Kallakurichi": [11.74, 78.96],
+  "Kancheepuram": [12.83, 79.7],
+  "Kanniyakumari": [8.18, 77.41],
+  "Karur": [10.96, 78.08],
+  "Krishnagiri": [12.52, 78.21],
+  "Madurai": [9.93, 78.12],
+  "Mayiladuthurai": [11.1, 79.65],
+  "Nagapattinam": [10.77, 79.84],
+  "Namakkal": [11.22, 78.17],
+  "Nilgiris": [11.41, 76.7],
+  "Perambalur": [11.23, 78.88],
+  "Pudukkottai": [10.38, 78.82],
+  "Ramanathapuram": [9.37, 78.83],
+  "Ranipet": [12.93, 79.33],
+  "Salem": [11.66, 78.15],
+  "Sivaganga": [9.85, 78.48],
+  "Tenkasi": [8.96, 77.32],
+  "Thanjavur": [10.79, 79.14],
+  "Theni": [10.01, 77.48],
+  "Thoothukudi": [8.76, 78.13],
+  "Tiruchirappalli": [10.79, 78.7],
+  "Tirunelveli": [8.71, 77.76],
+  "Tirupathur": [12.5, 78.57],
+  "Tiruppur": [11.11, 77.34],
+  "Tiruvallur": [13.14, 79.91],
+  "Tiruvannamalai": [12.23, 79.07],
+  "Tiruvarur": [10.77, 79.64],
+  "Vellore": [12.92, 79.13],
+  "Viluppuram": [11.94, 79.49],
+  "Virudhunagar": [9.58, 77.96]
+};
+const ALIASES = {
+  "trichy": "Tiruchirappalli",
+  "tuticorin": "Thoothukudi",
+  "ooty": "Nilgiris",
+  "kovai": "Coimbatore",
+  "nellai": "Tirunelveli",
+  "madras": "Chennai",
+  "kanyakumari": "Kanniyakumari",
+  "tanjore": "Thanjavur"
+};
+// Illustrative areas to investigate. These are NOT measurements.
+const HOTSPOTS = {
+  "Ariyalur": [["Ariyalur industrial belt", "Cement plants"]],
+  "Chennai": [["Manali", "Refinery and petrochemicals"], ["Ambattur", "Manufacturing cluster"], ["Ennore", "Thermal power and port"], ["Anna Salai", "Dense traffic"]],
+  "Coimbatore": [["Ganapathy", "Industrial units"], ["Peelamedu", "Dense traffic"]],
+  "Cuddalore": [["SIPCOT Cuddalore", "Chemical units"], ["Panruti", "Biomass burning"]],
+  "Madurai": [["Kappalur", "Industrial estate"], ["Madurai North", "Dense traffic"]],
+  "Ranipet": [["Ranipet industrial area", "Tanneries and chemicals"]],
+  "Salem": [["Salem Steel Plant area", "Steel industry"], ["Mettur", "Chemical industry"]],
+  "Thanjavur": [["Kumbakonam", "Metal casting"], ["Thanjavur urban", "Traffic and biomass"]],
+  "Tiruchirappalli": [["Trichy north corridor", "Traffic and biomass"], ["Ponnagar", "Local sources"]],
+  "Tirunelveli": [["Tirunelveli industrial area", "Light industry"], ["Palayamkottai", "Traffic"]],
+  "Vellore": [["Vellore urban core", "Traffic and small industry"]]
 };
 
-var districtBounds = {
-  Trichy:      [10.50,11.20,78.40,79.10],
-  Chennai:     [12.75,13.30,79.95,80.35],
-  Coimbatore:  [10.75,11.25,76.80,77.20],
-  Madurai:     [9.75,10.20,77.85,78.30],
-  Cuddalore:   [11.50,11.90,79.50,79.90],
-  Salem:       [11.45,11.80,77.95,78.35],
-  Vellore:     [12.70,13.05,78.85,79.25],
-  Tirunelveli: [8.55,9.05,77.30,77.80],
-  Thanjavur:   [10.55,11.00,79.00,79.45]
+// District boundaries, simplified from github.com/udit-001/india-maps-data
+const MAP = { width: 600, height: 808, lon: 76.23341, lat: 13.56266, kx: 141.0156, ky: 143.6549 };
+const SHAPES = {"Tiruvallur":[533,57,"M583.6,70.3L575.0,70.3L569.6,72.7L567.2,82.6L567.6,87.4L552.8,85.6L552.4,88.5L547.3,88.0L544.5,85.0L540.3,84.1L532.2,86.1L532.9,89.6L525.7,98.7L520.4,98.2L515.9,96.1L515.5,90.2L511.5,87.3L511.2,82.7L505.4,83.5L504.3,81.4L504.0,66.8L498.1,67.9L497.7,65.4L491.5,62.2L489.1,69.9L480.4,71.1L473.1,70.2L468.1,70.8L467.2,75.4L463.7,77.4L461.3,71.3L456.7,75.9L457.1,79.3L447.4,82.2L442.9,78.8L440.2,73.2L443.8,74.7L446.5,72.1L451.6,72.1L450.3,67.2L455.4,63.2L461.0,63.7L464.1,59.7L464.1,56.5L459.1,55.9L458.5,47.7L456.3,43.4L470.0,41.3L475.9,42.2L476.3,51.7L481.1,53.6L485.6,49.4L494.8,50.6L496.6,55.7L501.5,59.7L503.4,56.8L507.3,61.0L512.2,56.1L503.8,51.2L508.4,45.7L511.7,48.6L515.4,45.1L531.5,40.3L535.2,36.3L532.6,29.8L537.4,29.1L537.2,23.4L542.2,22.1L544.9,17.0L545.2,13.4L552.0,15.2L552.2,20.6L573.0,21.2L575.3,22.9L578.4,10.0L582.5,19.6L587.1,26.9L590.0,45.6L589.8,50.6L586.2,64.1Z"],"Chennai":[573,89,"M559.2,85.9L567.6,87.4L567.2,82.6L569.6,72.7L575.0,70.3L583.6,70.3L577.8,99.9L576.4,111.3L570.6,109.2L567.0,109.9L567.7,102.2L565.3,95.6L560.6,93.3Z"],"Krishnagiri":[264,164,"M317.2,144.5L316.6,148.0L318.5,152.5L317.7,164.3L322.6,169.9L320.6,177.9L323.9,179.2L330.7,177.1L339.3,178.8L341.6,182.7L346.2,184.5L345.6,192.1L343.9,196.1L350.5,197.4L353.8,202.7L348.4,209.1L345.3,208.3L340.9,210.5L337.4,208.5L332.6,208.7L329.2,214.4L325.0,213.1L325.7,209.7L314.3,205.1L313.5,201.7L309.2,202.0L306.3,196.6L301.8,195.1L296.8,196.6L296.2,193.0L292.3,190.4L293.8,187.4L291.2,184.4L288.0,187.2L284.3,186.5L282.6,182.4L279.2,181.2L277.1,176.7L279.0,172.6L275.5,169.0L273.1,170.4L266.0,166.1L263.0,168.5L260.7,162.2L256.7,161.6L252.5,164.7L248.0,163.9L255.1,175.6L252.0,180.6L251.9,186.1L248.8,187.8L240.4,187.1L241.5,190.9L239.8,197.6L237.1,196.9L233.0,200.8L230.1,213.2L225.4,210.2L223.4,212.1L221.2,208.6L211.9,206.0L204.5,204.9L191.3,206.5L184.7,204.3L184.5,199.5L187.0,194.2L192.4,194.4L197.9,190.5L199.7,186.2L204.5,182.6L206.6,168.6L203.8,166.2L204.8,162.1L200.9,160.5L199.8,152.1L201.5,146.1L203.5,144.2L202.5,138.6L211.2,136.2L213.8,139.6L222.5,137.7L225.4,134.4L225.4,130.0L230.1,125.6L230.8,112.1L236.0,109.5L243.6,109.6L249.2,106.5L250.5,109.2L247.4,114.1L250.7,116.2L254.1,114.8L257.7,116.4L261.7,115.1L263.5,112.0L269.9,113.8L271.8,117.1L278.1,122.2L291.7,125.2L293.0,133.6L298.1,133.7L300.9,138.1L312.6,144.7Z"],"Tiruvannamalai":[424,172,"M348.4,209.1L353.8,202.7L350.5,197.4L354.4,195.7L359.2,190.8L361.9,180.8L365.2,178.9L367.5,174.0L366.1,170.9L375.0,157.0L380.1,143.5L384.9,137.2L387.7,135.7L396.1,138.0L401.1,133.6L403.5,135.0L409.3,127.3L418.8,125.0L424.4,127.5L429.2,127.3L429.5,121.8L435.7,118.4L440.8,123.1L441.9,127.2L448.5,129.4L455.8,135.4L450.4,137.9L454.1,144.2L463.7,138.1L465.7,134.0L466.3,123.8L465.0,121.9L464.5,113.2L466.8,108.9L472.3,111.4L479.0,111.9L482.7,114.6L490.3,117.6L491.3,123.5L498.6,123.1L505.2,127.7L504.7,134.8L494.7,138.7L491.3,138.2L489.0,143.8L494.0,149.2L497.5,148.1L502.3,150.1L500.9,155.5L505.0,158.0L506.7,160.5L505.8,168.9L500.1,173.0L498.5,176.7L494.6,177.9L493.7,181.6L490.4,185.0L474.7,181.3L471.6,184.8L463.7,180.8L463.3,177.6L458.7,176.1L456.1,171.9L446.0,169.8L443.7,171.5L434.5,170.5L432.1,175.4L435.2,179.5L433.3,181.5L435.4,188.2L441.0,188.8L436.9,194.7L434.7,195.1L433.1,206.1L429.9,210.7L439.4,216.5L436.8,222.7L433.3,225.7L428.5,224.5L424.5,230.1L420.9,228.1L417.8,231.7L411.3,230.0L414.0,224.6L412.2,222.9L407.5,229.2L404.5,225.2L394.4,224.6L387.9,232.4L382.3,230.7L376.8,233.4L372.5,231.7L360.3,236.8L357.5,235.5L359.2,227.7L362.6,218.2L361.9,216.1L353.1,219.7L348.1,215.1L350.4,210.9Z"],"Dharmapuri":[286,220,"M223.4,212.1L225.4,210.2L230.1,213.2L233.0,200.8L237.1,196.9L239.8,197.6L241.5,190.9L240.4,187.1L248.8,187.8L251.9,186.1L252.0,180.6L255.1,175.6L248.0,163.9L252.5,164.7L256.7,161.6L260.7,162.2L263.0,168.5L266.0,166.1L273.1,170.4L275.5,169.0L279.0,172.6L277.1,176.7L279.2,181.2L282.6,182.4L284.3,186.5L288.0,187.2L291.2,184.4L293.8,187.4L292.3,190.4L296.2,193.0L296.8,196.6L301.8,195.1L306.3,196.6L309.2,202.0L313.5,201.7L314.3,205.1L325.7,209.7L325.0,213.1L329.2,214.4L332.6,208.7L337.4,208.5L340.9,210.5L345.3,208.3L348.4,209.1L350.4,210.9L348.1,215.1L353.1,219.7L361.9,216.1L362.6,218.2L359.2,227.7L357.5,235.5L360.3,236.8L358.5,243.2L361.2,246.0L359.0,249.1L352.2,249.5L347.5,253.2L343.1,259.9L336.2,262.2L327.0,260.7L321.3,257.5L320.2,254.3L316.0,252.7L313.1,258.8L308.6,264.3L305.5,263.5L311.0,251.6L304.6,248.1L304.2,244.2L295.4,243.1L292.2,237.5L280.2,239.0L268.6,243.3L264.6,243.6L256.1,249.1L247.4,249.1L240.2,246.6L236.0,248.7L225.6,247.4L222.3,243.2L213.4,241.4L216.3,232.2L220.8,225.4L224.7,223.0L227.4,217.4Z"],"Salem":[290,281,"M213.4,241.4L222.3,243.2L225.6,247.4L236.0,248.7L240.2,246.6L247.4,249.1L256.1,249.1L264.6,243.6L268.6,243.3L280.2,239.0L292.2,237.5L295.4,243.1L304.2,244.2L304.6,248.1L311.0,251.6L305.5,263.5L308.6,264.3L313.1,258.8L316.0,252.7L320.2,254.3L321.3,257.5L327.0,260.7L336.2,262.2L343.1,259.9L347.5,253.2L356.9,255.8L356.8,262.6L352.9,263.7L349.8,267.8L349.0,274.5L351.2,275.3L350.7,282.2L352.1,285.1L357.9,278.8L360.4,280.0L369.2,277.1L372.6,279.3L372.8,283.1L370.2,284.9L370.0,290.0L375.8,295.3L374.3,297.6L378.0,303.0L373.4,305.2L370.4,313.0L374.7,315.0L371.8,322.8L369.9,321.8L363.7,313.5L357.8,312.6L356.2,315.5L350.9,317.5L352.7,324.4L349.5,329.0L344.4,329.4L339.7,332.8L337.1,332.2L337.1,326.6L332.9,324.9L331.0,321.1L327.7,319.6L322.2,320.6L322.4,316.2L320.1,309.7L321.5,306.5L325.9,303.4L323.4,300.0L322.8,292.3L310.6,295.1L305.6,301.7L301.8,293.6L297.5,295.0L293.5,298.7L288.7,297.0L281.8,300.8L270.4,299.4L269.7,303.1L265.3,304.1L262.9,302.0L256.0,301.9L255.2,310.9L247.7,313.2L244.8,317.7L238.3,318.5L233.9,313.6L225.4,313.4L221.3,314.2L216.4,311.4L221.2,304.9L220.1,301.4L223.3,296.1L221.9,291.5L225.5,284.8L223.7,282.7L218.9,284.8L215.3,284.4L216.4,272.5L220.0,263.9L218.3,261.7L212.0,259.7L211.4,251.9L214.7,252.1Z"],"Erode":[176,304,"M213.4,241.4L214.7,252.1L211.4,251.9L212.0,259.7L218.3,261.7L220.0,263.9L216.4,272.5L215.3,284.4L218.9,284.8L223.7,282.7L225.5,284.8L221.9,291.5L223.3,296.1L220.1,301.4L221.2,304.9L216.4,311.4L214.4,317.3L219.3,323.8L222.8,325.8L232.2,339.9L236.4,340.6L240.2,343.7L239.6,350.9L242.8,355.7L243.8,366.7L249.6,368.1L248.2,371.0L242.3,374.6L235.2,371.3L233.5,368.1L227.6,369.8L222.2,365.9L211.3,363.2L205.0,359.9L196.9,362.5L188.6,362.7L186.8,352.4L190.1,351.3L188.6,345.7L183.5,341.0L185.1,334.8L177.1,333.6L172.5,331.9L165.3,332.6L166.9,338.3L158.5,336.1L148.9,327.6L141.7,332.6L134.3,323.7L124.5,320.3L120.0,325.2L112.9,322.8L115.4,320.5L115.7,314.9L119.8,313.2L116.9,309.0L119.9,302.9L112.5,296.1L104.6,294.8L97.5,295.2L94.8,286.2L97.0,279.5L102.3,272.7L105.2,263.9L113.8,266.5L115.7,263.1L119.9,261.1L123.5,264.1L129.8,271.8L133.9,271.5L133.7,267.0L144.7,264.3L151.7,264.0L153.3,261.3L159.5,261.9L165.4,267.3L173.8,265.2L178.5,267.9L181.5,263.7L183.7,252.4L187.2,247.6L187.6,242.9L194.0,244.2L197.2,242.8L203.4,243.4Z"],"Nilgiris":[68,313,"M96.5,292.8L97.5,295.2L104.6,294.8L112.5,296.1L119.9,302.9L116.9,309.0L119.8,313.2L115.7,314.9L115.4,320.5L109.2,326.5L104.3,327.7L102.7,325.6L97.0,329.3L98.6,334.0L95.8,336.8L89.7,336.1L88.3,338.2L80.4,342.8L76.6,343.6L65.7,350.2L61.8,349.7L52.3,351.5L47.5,347.8L40.4,348.6L41.0,343.7L50.6,339.2L53.6,335.5L54.3,326.5L42.0,322.2L29.1,312.6L23.1,312.9L17.2,308.8L14.4,309.0L11.0,302.6L10.0,296.6L16.4,291.8L19.7,296.1L24.5,292.5L30.4,291.6L31.8,287.7L37.3,287.1L41.5,282.7L49.2,276.8L53.1,279.1L57.4,289.4L63.6,290.8L71.7,289.7L93.1,290.7Z"],"Namakkal":[278,332,"M216.4,311.4L221.3,314.2L225.4,313.4L233.9,313.6L238.3,318.5L244.8,317.7L247.7,313.2L255.2,310.9L256.0,301.9L262.9,302.0L265.3,304.1L269.7,303.1L270.4,299.4L281.8,300.8L288.7,297.0L293.5,298.7L297.5,295.0L301.8,293.6L305.6,301.7L310.6,295.1L322.8,292.3L323.4,300.0L325.9,303.4L321.5,306.5L320.1,309.7L322.4,316.2L322.2,320.6L327.7,319.6L324.6,323.9L322.2,330.4L324.1,331.5L318.6,347.7L312.9,351.3L312.9,357.7L307.9,358.9L306.6,363.1L308.6,368.1L304.8,369.8L291.5,364.5L292.3,368.9L284.9,368.1L286.6,374.9L282.4,376.2L273.5,367.3L266.8,367.5L263.0,365.1L257.8,364.3L251.5,368.7L243.8,366.7L242.8,355.7L239.6,350.9L240.2,343.7L236.4,340.6L232.2,339.9L222.8,325.8L219.3,323.8L214.4,317.3Z"],"Perambalur":[385,339,"M352.7,324.4L350.9,317.5L356.2,315.5L357.8,312.6L363.7,313.5L369.9,321.8L371.8,322.8L374.7,315.0L370.4,313.0L373.4,305.2L378.0,303.0L382.8,305.2L394.7,319.9L404.7,321.6L408.0,320.3L417.2,321.2L423.9,323.8L422.3,329.5L418.6,330.4L415.5,339.3L417.4,342.4L414.1,345.0L413.3,349.4L407.9,359.5L409.9,362.3L407.8,365.9L404.6,366.1L401.0,369.7L396.5,364.6L389.8,365.2L385.5,363.8L373.0,366.8L373.5,362.1L366.4,360.9L362.8,363.0L363.8,367.3L358.0,368.3L355.1,359.4L354.3,350.2L357.6,350.7L359.6,347.4L359.2,342.4L363.3,335.9L362.5,331.7L351.7,330.2Z"],"Coimbatore":[115,396,"M112.9,322.8L120.0,325.2L124.5,320.3L134.3,323.7L138.8,329.8L139.3,334.1L135.0,336.5L141.3,339.6L140.8,354.0L147.5,358.0L152.4,358.4L155.2,361.8L141.9,368.5L143.3,373.0L139.8,378.5L143.3,388.7L147.9,392.1L153.0,391.8L154.7,399.5L158.3,401.2L159.6,405.0L154.0,410.3L150.6,410.1L145.8,406.5L140.8,407.8L137.0,414.0L138.0,424.1L139.6,428.4L143.7,429.3L140.4,437.9L132.5,437.6L129.5,439.6L128.4,444.2L129.1,449.5L126.4,453.2L128.5,455.3L123.9,460.4L130.3,467.5L128.9,473.4L130.9,476.6L126.0,480.6L125.3,483.9L115.9,489.8L109.6,487.6L105.4,488.0L103.6,484.1L94.1,478.2L96.7,469.0L93.2,465.1L92.1,461.0L93.9,457.2L95.3,436.2L92.4,435.2L91.9,430.5L101.5,430.0L99.2,423.5L104.5,412.2L104.1,405.7L99.8,405.6L94.3,396.8L87.0,393.8L81.4,393.3L70.0,388.1L71.1,382.7L78.1,372.4L82.3,370.0L82.6,358.8L76.6,357.7L75.1,354.2L80.0,350.3L80.8,347.1L76.6,343.6L80.4,342.8L88.3,338.2L89.7,336.1L95.8,336.8L98.6,334.0L97.0,329.3L102.7,325.6L104.3,327.7L109.2,326.5Z"],"Tiruchirappalli":[340,393,"M327.7,319.6L331.0,321.1L332.9,324.9L337.1,326.6L337.1,332.2L339.7,332.8L344.4,329.4L349.5,329.0L352.7,324.4L351.7,330.2L362.5,331.7L363.3,335.9L359.2,342.4L359.6,347.4L357.6,350.7L354.3,350.2L355.1,359.4L358.0,368.3L363.8,367.3L362.8,363.0L366.4,360.9L373.5,362.1L373.0,366.8L385.5,363.8L389.8,365.2L396.5,364.6L401.0,369.7L401.9,376.7L398.2,378.0L397.1,382.4L392.0,382.0L400.4,389.3L400.7,393.4L392.3,394.1L389.3,397.4L379.3,400.7L381.6,403.2L381.1,418.3L382.3,420.4L382.1,422.9L374.8,422.0L370.6,428.4L366.1,427.9L362.9,419.1L356.3,416.2L356.8,422.5L353.1,425.2L352.0,420.5L347.6,420.7L342.7,427.1L338.8,426.9L336.8,423.2L332.8,425.0L333.4,431.4L327.2,430.0L323.9,433.9L325.3,444.0L327.7,444.4L332.4,452.4L336.6,447.9L342.2,453.6L341.3,457.6L338.3,459.8L332.8,459.1L330.4,467.8L330.5,466.0L322.5,462.9L320.7,469.6L317.7,469.6L312.5,477.2L306.1,478.6L306.8,475.1L298.5,468.3L303.6,458.7L292.1,454.2L288.2,453.7L286.1,449.8L287.3,443.2L293.4,442.2L296.2,438.6L296.5,431.8L300.4,421.0L303.7,421.0L307.8,418.2L312.4,417.5L316.5,425.0L326.1,420.7L332.0,420.2L339.0,415.4L340.7,399.7L336.8,395.7L330.0,394.3L319.5,385.7L315.9,383.7L294.4,382.6L288.3,384.1L284.7,380.8L282.4,376.2L286.6,374.9L284.9,368.1L292.3,368.9L291.5,364.5L304.8,369.8L308.6,368.1L306.6,363.1L307.9,358.9L312.9,357.7L312.9,351.3L318.6,347.7L324.1,331.5L322.2,330.4L324.6,323.9Z"],"Ariyalur":[434,355,"M401.0,369.7L404.6,366.1L407.8,365.9L409.9,362.3L407.9,359.5L413.3,349.4L414.1,345.0L417.4,342.4L415.5,339.3L418.6,330.4L422.3,329.5L423.9,323.8L431.8,321.8L441.9,323.3L441.4,318.9L451.9,318.0L454.4,319.3L455.0,325.4L466.9,333.0L470.4,333.1L472.1,345.4L470.9,348.9L460.9,360.7L456.4,368.6L450.6,371.1L444.1,375.6L441.2,376.1L431.5,385.8L420.1,386.7L410.9,389.3L409.1,392.8L404.7,394.4L400.7,393.4L400.4,389.3L392.0,382.0L397.1,382.4L398.2,378.0L401.9,376.7Z"],"Tiruppur":[175,401,"M138.8,329.8L141.7,332.6L148.9,327.6L158.5,336.1L166.9,338.3L165.3,332.6L172.5,331.9L177.1,333.6L185.1,334.8L183.5,341.0L188.6,345.7L190.1,351.3L186.8,352.4L188.6,362.7L196.9,362.5L205.0,359.9L211.3,363.2L222.2,365.9L227.6,369.8L229.8,373.4L228.3,378.3L224.0,380.8L226.7,383.6L225.3,392.0L227.0,395.8L235.6,401.5L240.9,401.1L241.9,408.4L240.9,410.9L230.7,406.0L226.8,411.5L234.8,414.1L234.4,419.0L232.1,424.0L229.3,423.3L224.3,425.8L220.8,431.3L216.6,426.7L217.7,418.9L216.2,416.2L211.8,418.9L210.6,425.0L207.9,425.7L200.7,423.6L195.6,430.0L194.6,434.2L190.9,433.8L189.2,429.5L186.1,428.4L177.0,431.9L172.3,437.0L170.1,442.7L171.4,446.3L172.4,457.2L165.1,456.3L163.2,461.9L162.7,470.8L167.8,482.3L164.6,482.7L158.7,488.4L155.4,488.0L155.3,483.9L150.3,476.5L151.2,471.1L142.9,470.3L135.0,476.1L130.9,476.6L128.9,473.4L130.3,467.5L123.9,460.4L128.5,455.3L126.4,453.2L129.1,449.5L128.4,444.2L129.5,439.6L132.5,437.6L140.4,437.9L143.7,429.3L139.6,428.4L138.0,424.1L137.0,414.0L140.8,407.8L145.8,406.5L150.6,410.1L154.0,410.3L159.6,405.0L158.3,401.2L154.7,399.5L153.0,391.8L147.9,392.1L143.3,388.7L139.8,378.5L143.3,373.0L141.9,368.5L155.2,361.8L152.4,358.4L147.5,358.0L140.8,354.0L141.3,339.6L135.0,336.5L139.3,334.1Z"],"Thanjavur":[434,426,"M382.3,420.4L381.1,418.3L381.6,403.2L379.3,400.7L389.3,397.4L392.3,394.1L400.7,393.4L404.7,394.4L409.1,392.8L410.9,389.3L420.1,386.7L431.5,385.8L441.2,376.1L444.1,375.6L450.6,371.1L456.4,368.6L460.9,360.7L464.8,356.5L474.4,351.7L478.1,359.8L474.8,370.1L472.2,372.1L475.1,376.6L470.8,386.5L468.7,396.9L464.4,397.6L455.1,393.0L450.7,392.5L441.3,387.1L438.5,392.6L438.7,396.4L441.8,397.6L442.7,402.7L450.0,407.7L448.6,415.5L443.6,418.8L445.0,426.9L450.6,429.2L449.0,436.7L451.1,438.6L456.5,438.9L462.1,446.5L466.3,448.3L468.2,451.5L466.7,459.5L464.2,459.5L467.2,468.4L470.8,468.8L467.3,471.3L466.7,476.4L453.7,476.4L451.8,479.6L442.5,483.7L437.7,488.9L439.4,490.8L434.9,494.9L432.2,502.1L428.7,499.1L421.5,498.8L422.8,493.7L421.3,490.7L416.5,488.2L418.8,483.7L416.9,480.3L418.8,477.4L417.2,473.3L421.6,471.6L418.8,460.8L422.5,453.7L419.9,448.2L422.5,445.2L426.2,444.5L425.1,437.6L420.1,437.3L418.4,430.6L414.3,431.3L409.4,428.7L409.5,425.5L404.2,423.9L399.2,418.1L398.3,424.2L388.7,425.4Z"],"Karur":[278,401,"M227.6,369.8L233.5,368.1L235.2,371.3L242.3,374.6L248.2,371.0L249.6,368.1L251.5,368.7L257.8,364.3L263.0,365.1L266.8,367.5L273.5,367.3L282.4,376.2L284.7,380.8L288.3,384.1L294.4,382.6L315.9,383.7L319.5,385.7L330.0,394.3L336.8,395.7L340.7,399.7L339.0,415.4L332.0,420.2L326.1,420.7L316.5,425.0L312.4,417.5L307.8,418.2L303.7,421.0L300.4,421.0L296.5,431.8L296.2,438.6L293.4,442.2L287.3,443.2L284.5,441.4L278.7,441.0L278.3,436.0L282.4,433.6L279.7,428.4L280.5,415.4L284.6,405.2L273.9,406.1L272.9,411.6L269.0,410.3L258.9,410.6L256.7,412.7L251.5,411.5L249.3,414.9L258.9,415.1L261.2,418.4L259.9,424.7L254.8,425.2L253.4,429.9L242.5,428.5L241.1,430.6L235.3,430.9L232.1,424.0L234.4,419.0L234.8,414.1L226.8,411.5L230.7,406.0L240.9,410.9L241.9,408.4L240.9,401.1L235.6,401.5L227.0,395.8L225.3,392.0L226.7,383.6L224.0,380.8L228.3,378.3L229.8,373.4Z"],"Tiruvarur":[475,421,"M470.8,468.8L467.2,468.4L464.2,459.5L466.7,459.5L468.2,451.5L466.3,448.3L462.1,446.5L456.5,438.9L451.1,438.6L449.0,436.7L450.6,429.2L445.0,426.9L443.6,418.8L448.6,415.5L450.0,407.7L442.7,402.7L441.8,397.6L438.7,396.4L438.5,392.6L441.3,387.1L450.7,392.5L455.1,393.0L464.4,397.6L468.7,396.9L470.8,386.5L472.8,382.5L477.0,383.1L483.5,380.6L487.7,382.2L491.3,376.5L498.9,375.9L505.7,378.7L507.2,383.7L501.8,382.5L502.3,388.3L494.4,390.5L492.2,394.5L492.5,401.4L502.9,402.8L503.0,407.1L499.3,409.3L494.1,428.4L495.1,432.1L494.3,439.3L500.9,446.3L497.4,457.1L489.0,457.8L489.5,467.4L479.1,466.3L475.6,470.2Z"],"Dindigul":[233,465,"M287.3,443.2L286.1,449.8L288.2,453.7L292.1,454.2L303.6,458.7L298.5,468.3L306.8,475.1L305.5,489.0L297.5,495.4L298.7,503.2L295.5,509.3L289.1,510.9L281.1,506.3L281.9,499.5L279.3,495.6L276.0,494.6L261.9,495.3L255.2,502.9L249.7,505.4L247.0,510.9L244.0,510.5L231.6,512.2L225.8,513.8L218.6,518.1L217.2,507.1L220.3,499.7L216.4,492.2L211.6,494.6L206.3,491.5L198.1,495.5L193.7,496.1L183.6,503.0L168.8,500.1L166.4,502.2L160.8,502.2L155.8,504.2L156.8,495.3L158.7,488.4L164.6,482.7L167.8,482.3L162.7,470.8L163.2,461.9L165.1,456.3L172.4,457.2L171.4,446.3L170.1,442.7L172.3,437.0L177.0,431.9L186.1,428.4L189.2,429.5L190.9,433.8L194.6,434.2L195.6,430.0L200.7,423.6L207.9,425.7L210.6,425.0L211.8,418.9L216.2,416.2L217.7,418.9L216.6,426.7L220.8,431.3L224.3,425.8L229.3,423.3L232.1,424.0L235.3,430.9L241.1,430.6L242.5,428.5L253.4,429.9L254.8,425.2L259.9,424.7L261.2,418.4L258.9,415.1L249.3,414.9L251.5,411.5L256.7,412.7L258.9,410.6L269.0,410.3L272.9,411.6L273.9,406.1L284.6,405.2L280.5,415.4L279.7,428.4L282.4,433.6L278.3,436.0L278.7,441.0L284.5,441.4Z"],"Madurai":[260,533,"M306.1,478.6L312.5,477.2L313.8,483.0L317.3,491.1L314.8,496.8L315.7,501.9L320.8,502.8L323.6,507.2L323.0,513.3L319.4,514.1L323.4,519.2L323.5,526.3L313.9,528.6L310.8,531.3L303.8,532.4L302.8,541.2L296.3,540.5L293.1,542.0L288.7,539.8L280.5,539.8L276.8,542.7L278.1,548.9L282.4,546.5L286.4,549.6L279.7,551.3L278.4,556.0L274.2,552.5L273.3,556.9L267.7,558.9L271.3,567.4L267.5,570.3L264.9,568.0L261.4,572.4L255.6,575.0L252.6,572.2L236.9,574.1L227.5,573.4L225.1,567.5L218.9,564.8L212.3,568.2L208.9,564.2L203.4,565.6L200.7,569.6L193.8,570.7L185.1,584.6L183.5,582.3L192.4,570.2L198.1,558.3L202.8,553.3L206.1,547.1L205.3,542.1L209.1,537.7L210.3,533.5L213.9,531.5L216.8,519.7L225.8,513.8L231.6,512.2L244.0,510.5L247.0,510.9L249.7,505.4L255.2,502.9L261.9,495.3L276.0,494.6L279.3,495.6L281.9,499.5L281.1,506.3L289.1,510.9L295.5,509.3L298.7,503.2L297.5,495.4L305.5,489.0Z"],"Theni":[180,537,"M155.8,504.2L160.8,502.2L166.4,502.2L168.8,500.1L183.6,503.0L193.7,496.1L198.1,495.5L206.3,491.5L211.6,494.6L216.4,492.2L220.3,499.7L217.2,507.1L218.6,518.1L216.8,519.7L213.9,531.5L210.3,533.5L209.1,537.7L205.3,542.1L206.1,547.1L202.8,553.3L198.1,558.3L192.4,570.2L183.5,582.3L185.1,584.6L182.2,587.6L178.5,586.9L174.8,590.0L172.4,590.9L169.7,586.3L160.9,579.4L156.1,583.2L151.2,581.9L146.1,577.2L141.8,577.1L143.4,571.1L149.6,560.6L152.9,550.8L150.1,547.4L151.4,541.9L149.1,541.2L148.9,535.4L156.6,525.2L154.1,520.2L155.0,517.0L146.9,509.1L146.5,506.4L152.6,502.9Z"],"Virudhunagar":[246,595,"M185.1,584.6L193.8,570.7L200.7,569.6L203.4,565.6L208.9,564.2L212.3,568.2L218.9,564.8L225.1,567.5L227.5,573.4L236.9,574.1L252.6,572.2L255.6,575.0L261.4,572.4L264.9,568.0L267.5,570.3L271.3,567.4L267.7,558.9L273.3,556.9L274.2,552.5L278.4,556.0L285.2,556.6L288.4,553.2L293.1,556.8L298.2,559.1L297.7,566.9L299.5,568.3L303.1,561.6L309.7,571.4L314.7,572.7L315.5,577.5L319.7,578.0L317.1,581.0L311.7,583.1L312.0,592.5L308.1,592.0L305.5,594.3L301.6,601.9L289.9,601.1L290.5,606.5L293.4,610.7L301.9,610.3L302.1,616.2L306.7,614.5L310.2,615.3L308.9,621.1L304.6,625.6L288.9,621.6L288.5,618.4L283.3,616.2L282.8,612.5L267.2,613.3L260.6,621.2L260.4,627.0L253.0,629.7L247.6,636.4L241.9,635.5L242.2,630.2L229.4,629.3L218.5,623.6L209.0,624.0L201.4,621.1L201.5,616.1L192.9,611.5L191.5,617.4L189.5,617.8L180.3,614.5L181.7,612.3L177.3,608.1L172.9,609.0L166.0,605.1L169.7,599.3L173.4,599.4L174.8,590.0L178.5,586.9L182.2,587.6Z"],"Thoothukudi":[260,681,"M237.6,630.4L242.2,630.2L241.9,635.5L247.6,636.4L253.0,629.7L260.4,627.0L260.6,621.2L267.2,613.3L282.8,612.5L283.3,616.2L288.5,618.4L288.9,621.6L298.7,624.6L297.1,636.4L300.9,636.0L297.9,644.1L308.5,648.6L313.4,652.0L291.0,669.5L287.1,674.3L283.4,682.2L281.8,693.4L283.0,697.7L286.6,701.1L282.2,705.1L278.7,711.4L278.2,720.6L279.5,723.2L277.5,730.4L279.3,737.0L276.9,740.9L268.1,749.9L268.3,755.6L257.9,758.8L255.0,761.0L243.6,762.5L239.2,760.2L237.7,748.2L235.4,747.0L236.5,739.5L233.1,728.2L228.3,725.3L228.9,720.2L233.5,718.5L232.6,711.3L234.8,704.2L233.9,697.3L238.1,693.6L231.1,682.7L225.4,681.1L225.2,675.8L216.1,675.9L215.4,671.5L221.0,667.9L219.9,665.0L215.1,663.3L218.4,658.2L217.0,656.4L222.9,654.3L222.6,650.4L214.9,650.7L213.1,645.6L221.9,638.5L223.0,642.1L228.6,641.9L230.7,640.0L236.3,641.3L239.3,636.4Z"],"Kanniyakumari":[169,765,"M201.2,789.0L198.0,792.1L196.5,798.1L193.3,798.1L180.8,795.5L164.8,790.8L153.2,784.6L131.9,767.1L134.9,763.0L140.5,762.0L142.8,758.8L140.6,756.2L145.9,748.8L148.1,741.5L155.1,736.3L158.1,730.6L156.0,726.0L165.6,729.7L171.0,734.6L172.9,733.8L179.9,736.2L180.8,740.7L184.7,743.7L183.2,747.6L184.7,751.5L193.3,756.2L194.5,764.4L197.5,769.5L194.5,775.8L195.5,781.8L194.2,785.9Z"],"Viluppuram":[475,218,"M424.5,230.1L428.5,224.5L433.3,225.7L436.8,222.7L439.4,216.5L429.9,210.7L433.1,206.1L434.7,195.1L436.9,194.7L441.0,188.8L435.4,188.2L433.3,181.5L435.2,179.5L432.1,175.4L434.5,170.5L443.7,171.5L446.0,169.8L456.1,171.9L458.7,176.1L463.3,177.6L463.7,180.8L471.6,184.8L474.7,181.3L490.4,185.0L495.1,189.0L498.8,186.6L505.9,187.8L512.8,186.0L516.8,189.6L523.3,199.6L527.2,201.5L531.0,198.9L537.4,201.0L542.2,197.9L524.9,225.2L520.0,227.1L518.6,232.6L521.0,233.5L518.6,240.8L513.9,239.1L510.7,240.2L505.8,245.6L504.9,237.6L501.7,235.5L498.4,242.8L504.6,248.1L496.7,251.5L498.7,258.7L496.9,261.4L489.6,262.9L483.5,257.3L479.8,257.4L474.7,255.0L466.1,252.9L468.0,259.0L467.5,262.3L462.4,262.0L461.0,265.7L451.9,260.6L451.9,256.4L448.8,252.7L446.3,255.5L443.0,252.4L437.9,257.7L431.0,252.4L430.3,247.3L433.6,241.4L429.6,238.1L424.3,236.1ZM497.8,229.4L492.7,235.6L497.9,235.9ZM490.2,236.4L487.3,245.1L488.3,248.4L492.7,247.7L494.6,243.5L491.4,241.2Z"],"Cuddalore":[464,301,"M423.9,323.8L417.2,321.2L408.0,320.3L404.7,321.6L394.7,319.9L382.8,305.2L386.7,305.5L389.4,296.6L400.7,295.6L402.7,291.0L410.2,292.0L412.0,287.0L416.5,292.0L426.0,294.0L429.7,289.2L433.4,287.7L435.4,284.4L441.9,286.7L447.0,283.2L454.4,280.3L462.7,282.5L461.6,274.2L465.4,271.3L465.3,268.2L461.0,265.7L462.4,262.0L467.5,262.3L468.0,259.0L466.1,252.9L474.7,255.0L479.8,257.4L483.5,257.3L489.6,262.9L495.3,262.2L498.7,258.7L496.7,251.5L504.5,254.0L508.7,252.5L512.7,259.2L504.0,257.1L503.8,261.9L501.6,265.4L512.3,267.0L507.5,288.6L506.9,298.1L508.2,303.2L514.8,317.2L513.4,323.4L508.0,323.2L507.2,327.5L502.3,328.5L497.5,332.7L492.7,334.5L484.2,346.9L479.3,348.2L474.4,351.7L464.8,356.5L470.9,348.9L472.1,345.4L470.4,333.1L466.9,333.0L455.0,325.4L454.4,319.3L451.9,318.0L441.4,318.9L441.9,323.3L431.8,321.8Z"],"Pudukkottai":[383,470,"M330.4,467.8L332.8,459.1L338.3,459.8L341.3,457.6L342.2,453.6L336.6,447.9L332.4,452.4L327.7,444.4L325.3,444.0L323.9,433.9L327.2,430.0L333.4,431.4L332.8,425.0L336.8,423.2L338.8,426.9L342.7,427.1L347.6,420.7L352.0,420.5L353.1,425.2L356.8,422.5L356.3,416.2L362.9,419.1L366.1,427.9L370.6,428.4L374.8,422.0L382.1,422.9L382.3,420.4L388.7,425.4L398.3,424.2L399.2,418.1L404.2,423.9L409.5,425.5L409.4,428.7L414.3,431.3L418.4,430.6L420.1,437.3L425.1,437.6L426.2,444.5L422.5,445.2L419.9,448.2L422.5,453.7L418.8,460.8L421.6,471.6L417.2,473.3L418.8,477.4L416.9,480.3L418.8,483.7L416.5,488.2L421.3,490.7L422.8,493.7L421.5,498.8L428.7,499.1L432.2,502.1L432.0,507.2L435.6,514.5L434.6,517.9L421.6,532.1L417.3,539.0L416.9,542.9L409.5,543.2L405.9,541.2L398.9,529.8L399.9,523.4L390.3,518.6L391.0,511.3L394.5,508.1L383.5,499.5L378.6,503.7L374.3,497.4L373.4,491.2L367.6,493.2L367.3,498.3L361.9,498.7L359.1,496.6L355.9,500.8L353.3,499.6L354.1,492.4L350.4,489.4L351.0,485.4L340.6,480.6L339.6,484.9L334.4,485.2L329.4,494.7L325.8,491.9L327.9,488.1L323.6,487.3L323.0,483.4L330.6,483.8L332.6,474.9L329.3,471.2Z"],"Sivaganga":[342,533,"M312.5,477.2L317.7,469.6L320.7,469.6L322.5,462.9L330.5,466.0L329.3,471.2L332.6,474.9L330.6,483.8L323.0,483.4L323.6,487.3L327.9,488.1L325.8,491.9L329.4,494.7L334.4,485.2L339.6,484.9L340.6,480.6L351.0,485.4L350.4,489.4L354.1,492.4L353.3,499.6L355.9,500.8L359.1,496.6L361.9,498.7L367.3,498.3L367.6,493.2L373.4,491.2L374.3,497.4L378.6,503.7L383.5,499.5L394.5,508.1L391.0,511.3L390.3,518.6L399.9,523.4L398.9,529.8L395.5,529.9L392.2,533.7L385.5,531.4L386.2,536.8L381.6,542.9L381.3,552.1L384.1,552.4L383.6,558.1L376.3,553.4L375.8,544.2L373.1,544.2L371.0,537.6L368.4,540.0L361.5,540.3L359.4,545.5L359.0,550.6L362.7,555.4L361.4,563.3L369.2,562.3L371.7,565.3L371.2,575.6L374.9,579.3L368.0,580.9L361.7,580.8L356.9,582.6L351.6,590.7L345.8,588.2L345.3,585.4L340.3,582.7L332.4,582.3L326.3,577.4L315.5,577.5L314.7,572.7L309.7,571.4L303.1,561.6L299.5,568.3L297.7,566.9L298.2,559.1L293.1,556.8L288.4,553.2L285.2,556.6L278.4,556.0L279.7,551.3L286.4,549.6L282.4,546.5L278.1,548.9L276.8,542.7L280.5,539.8L288.7,539.8L293.1,542.0L296.3,540.5L302.8,541.2L303.8,532.4L310.8,531.3L313.9,528.6L323.5,526.3L323.4,519.2L319.4,514.1L323.0,513.3L323.6,507.2L320.8,502.8L315.7,501.9L314.8,496.8L317.3,491.1L313.8,483.0Z"],"Ramanathapuram":[356,601,"M298.7,624.6L304.6,625.6L308.9,621.1L310.2,615.3L306.7,614.5L302.1,616.2L301.9,610.3L293.4,610.7L290.5,606.5L289.9,601.1L301.6,601.9L305.5,594.3L308.1,592.0L312.0,592.5L311.7,583.1L317.1,581.0L319.7,578.0L326.3,577.4L332.4,582.3L340.3,582.7L345.3,585.4L345.8,588.2L351.6,590.7L356.9,582.6L361.7,580.8L368.0,580.9L374.9,579.3L371.2,575.6L371.7,565.3L369.2,562.3L361.4,563.3L362.7,555.4L359.0,550.6L359.4,545.5L361.5,540.3L368.4,540.0L371.0,537.6L373.1,544.2L375.8,544.2L376.3,553.4L383.6,558.1L384.1,552.4L381.3,552.1L381.6,542.9L386.2,536.8L385.5,531.4L392.2,533.7L395.5,529.9L398.9,529.8L405.9,541.2L409.5,543.2L416.6,543.3L411.8,548.3L408.5,554.4L405.9,555.4L397.4,566.4L394.5,574.6L390.4,579.9L388.1,594.7L386.4,598.9L390.8,606.3L402.4,617.9L409.5,622.6L422.9,624.6L430.1,624.7L437.5,623.4L444.1,618.3L447.4,621.1L444.4,625.4L449.0,633.8L442.4,630.1L436.3,628.3L431.7,628.4L427.0,625.0L412.9,628.0L397.3,626.0L389.7,627.1L387.2,629.6L382.5,628.4L361.7,635.4L360.0,638.3L355.8,637.4L350.4,638.9L350.8,642.3L340.8,646.6L334.7,645.6L317.6,649.0L313.4,652.0L308.5,648.6L297.9,644.1L300.9,636.0L297.1,636.4Z"],"Nagapattinam":[505,443,"M466.7,476.4L467.3,471.3L470.8,468.8L475.6,470.2L479.1,466.3L489.5,467.4L489.0,457.8L497.4,457.1L500.9,446.3L494.3,439.3L495.1,432.1L494.1,428.4L499.3,409.3L503.0,407.1L502.9,402.8L492.5,401.4L492.2,394.5L494.4,390.5L502.3,388.3L509.7,393.0L516.3,394.7L515.9,400.3L520.1,402.9L520.4,430.5L523.0,469.0L524.6,475.4L521.4,481.2L508.5,482.7ZM472.8,382.5L475.1,376.6L472.2,372.1L474.8,370.1L478.1,359.8L474.4,351.7L479.3,348.2L484.2,346.9L492.7,334.5L497.5,332.7L502.3,328.5L507.2,327.5L508.0,323.2L513.4,323.4L514.8,317.2L516.3,323.7L519.1,327.7L517.8,331.9L520.9,352.8L520.8,377.9L505.7,378.7L498.9,375.9L491.3,376.5L487.7,382.2L483.5,380.6L477.0,383.1Z"],"Kallakurichi":[402,263,"M360.3,236.8L372.5,231.7L376.8,233.4L382.3,230.7L387.9,232.4L394.4,224.6L404.5,225.2L407.5,229.2L412.2,222.9L414.0,224.6L411.3,230.0L417.8,231.7L420.9,228.1L424.5,230.1L424.3,236.1L429.6,238.1L433.6,241.4L430.3,247.3L431.0,252.4L437.9,257.7L443.0,252.4L446.3,255.5L448.8,252.7L451.9,256.4L451.9,260.6L465.3,268.2L465.4,271.3L461.6,274.2L462.7,282.5L454.4,280.3L447.0,283.2L441.9,286.7L435.4,284.4L433.4,287.7L429.7,289.2L426.0,294.0L416.5,292.0L412.0,287.0L410.2,292.0L402.7,291.0L400.7,295.6L389.4,296.6L386.7,305.5L382.8,305.2L378.0,303.0L374.3,297.6L375.8,295.3L370.0,290.0L370.2,284.9L372.8,283.1L372.6,279.3L369.2,277.1L360.4,280.0L357.9,278.8L352.1,285.1L350.7,282.2L351.2,275.3L349.0,274.5L349.8,267.8L352.9,263.7L356.8,262.6L356.9,255.8L347.5,253.2L352.2,249.5L359.0,249.1L361.2,246.0L358.5,243.2Z"],"Tenkasi":[183,653,"M166.0,605.1L172.9,609.0L177.3,608.1L181.7,612.3L180.3,614.5L189.5,617.8L191.5,617.4L192.9,611.5L201.5,616.1L201.4,621.1L209.0,624.0L218.5,623.6L229.4,629.3L237.6,630.4L239.3,636.4L236.3,641.3L230.7,640.0L228.6,641.9L223.0,642.1L221.9,638.5L213.1,645.6L214.9,650.7L222.6,650.4L222.9,654.3L217.0,656.4L214.9,655.6L206.2,657.3L204.1,672.5L201.7,678.2L197.7,680.5L201.9,684.4L198.3,695.8L191.4,696.1L184.1,692.5L180.8,702.5L174.1,702.7L168.8,701.1L160.9,695.3L163.7,690.1L162.3,683.8L159.7,682.3L154.2,682.8L149.3,679.3L142.5,666.7L139.2,664.1L141.6,659.0L145.2,659.2L147.1,653.4L155.8,643.4L154.3,637.2L156.9,631.8L158.1,623.4L165.8,612.5Z"],"Tirunelveli":[203,727,"M217.0,656.4L218.4,658.2L215.1,663.3L219.9,665.0L221.0,667.9L215.4,671.5L216.1,675.9L225.2,675.8L225.4,681.1L231.1,682.7L238.1,693.6L233.9,697.3L234.8,704.2L232.6,711.3L233.5,718.5L228.9,720.2L228.3,725.3L233.1,728.2L236.5,739.5L235.4,747.0L237.7,748.2L239.2,760.2L243.6,762.5L255.0,761.0L251.9,764.4L243.7,770.3L236.7,772.9L231.6,780.0L230.0,785.8L225.0,788.2L221.4,785.5L207.6,787.1L201.2,789.0L194.2,785.9L195.5,781.8L194.5,775.8L197.5,769.5L194.5,764.4L193.3,756.2L184.7,751.5L183.2,747.6L184.7,743.7L180.8,740.7L179.9,736.2L172.9,733.8L171.0,734.6L165.6,729.7L156.0,726.0L153.5,720.0L148.3,715.9L147.3,711.3L143.3,704.2L146.3,699.6L150.5,696.4L150.8,693.2L155.3,688.2L154.2,682.8L159.7,682.3L162.3,683.8L163.7,690.1L160.9,695.3L168.8,701.1L174.1,702.7L180.8,702.5L184.1,692.5L191.4,696.1L198.3,695.8L201.9,684.4L197.7,680.5L201.7,678.2L204.1,672.5L206.2,657.3L214.9,655.6Z"],"Vellore":[393,105,"M429.5,121.8L429.2,127.3L424.4,127.5L418.8,125.0L409.3,127.3L403.5,135.0L401.1,133.6L396.1,138.0L387.7,135.7L384.9,137.2L380.1,143.5L373.1,143.1L367.5,136.7L369.9,128.0L372.5,126.4L373.0,118.8L379.1,117.2L386.0,111.4L387.8,105.9L384.2,106.1L373.5,111.8L369.5,112.8L364.7,117.0L360.1,111.3L352.2,110.2L344.1,113.1L348.5,100.7L346.7,92.1L351.6,88.6L358.6,88.6L359.9,81.0L365.1,82.9L370.2,81.6L373.8,78.0L377.9,79.5L384.8,76.8L384.9,86.1L389.3,79.3L393.8,79.9L397.6,78.4L405.0,80.8L409.2,83.5L411.5,87.1L415.5,85.2L423.1,87.9L427.2,83.9L426.7,78.2L433.2,75.7L432.4,68.3L437.5,75.1L441.5,83.4L437.8,93.0L438.1,97.0L430.7,97.3L426.4,102.6L427.1,107.5L425.2,116.7Z"],"Ranipet":[465,98,"M440.2,73.2L442.9,78.8L447.4,82.2L457.1,79.3L456.7,75.9L461.3,71.3L463.7,77.4L467.2,75.4L468.1,70.8L473.1,70.2L480.4,71.1L489.1,69.9L491.5,62.2L497.7,65.4L498.1,67.9L504.0,66.8L504.3,81.4L505.4,83.5L511.2,82.7L511.5,87.3L493.1,97.9L493.5,100.9L480.2,105.4L479.0,111.9L472.3,111.4L466.8,108.9L464.5,113.2L465.0,121.9L466.3,123.8L465.7,134.0L463.7,138.1L454.1,144.2L450.4,137.9L455.8,135.4L448.5,129.4L441.9,127.2L440.8,123.1L435.7,118.4L429.5,121.8L425.2,116.7L427.1,107.5L426.4,102.6L430.7,97.3L438.1,97.0L437.8,93.0L441.5,83.4L437.5,75.1L432.4,68.3Z"],"Tirupathur":[350,151,"M350.5,197.4L343.9,196.1L345.6,192.1L346.2,184.5L341.6,182.7L339.3,178.8L330.7,177.1L323.9,179.2L320.6,177.9L322.6,169.9L317.7,164.3L318.5,152.5L316.6,148.0L317.3,144.4L325.6,143.7L325.1,137.4L330.1,136.5L330.2,130.3L337.4,134.0L337.7,125.7L342.7,122.1L344.8,116.4L344.1,113.1L352.2,110.2L360.1,111.3L364.7,117.0L369.5,112.8L373.5,111.8L384.2,106.1L387.8,105.9L386.0,111.4L379.1,117.2L373.0,118.8L372.5,126.4L369.9,128.0L367.5,136.7L373.1,143.1L380.1,143.5L375.0,157.0L366.1,170.9L367.5,174.0L365.2,178.9L361.9,180.8L359.2,190.8L354.4,195.7Z"],"Kancheepuram":[517,116,"M511.5,87.3L515.5,90.2L515.9,96.1L520.4,98.2L525.7,98.7L532.9,89.6L532.2,86.1L540.3,84.1L544.5,85.0L547.3,88.0L552.4,88.5L550.0,89.6L551.3,95.3L556.0,97.4L548.9,107.6L548.6,113.9L535.0,121.0L528.4,119.7L524.6,124.3L529.7,126.5L534.3,132.5L529.4,136.5L531.1,142.9L516.3,145.4L515.8,151.3L505.0,158.0L500.9,155.5L502.3,150.1L497.5,148.1L494.0,149.2L489.0,143.8L491.3,138.2L494.7,138.7L504.7,134.8L505.2,127.7L498.6,123.1L491.3,123.5L490.3,117.6L482.7,114.6L479.0,111.9L480.2,105.4L493.5,100.9L493.1,97.9Z"],"Chengalpattu":[541,152,"M552.4,88.5L552.8,85.6L559.2,85.9L560.6,93.3L565.3,95.6L567.7,102.2L567.0,109.9L570.6,109.2L576.4,111.3L577.1,122.0L564.9,157.3L563.2,168.4L560.6,175.5L549.1,187.6L542.2,197.9L537.4,201.0L531.0,198.9L527.2,201.5L523.3,199.6L516.8,189.6L512.8,186.0L505.9,187.8L498.8,186.6L495.1,189.0L490.4,185.0L493.7,181.6L494.6,177.9L498.5,176.7L500.1,173.0L505.8,168.9L506.7,160.5L505.0,158.0L515.8,151.3L516.3,145.4L531.1,142.9L529.4,136.5L534.3,132.5L529.7,126.5L524.6,124.3L528.4,119.7L535.0,121.0L548.6,113.9L548.9,107.6L556.0,97.4L551.3,95.3L550.0,89.6Z"]};
+const MINE = 'My location';
+const KEYS = ['pm25', 'pm10', 'no2', 'so2', 'co', 'o3'];
+const API_NAMES = ['pm2_5', 'pm10', 'nitrogen_dioxide', 'sulphur_dioxide', 'carbon_monoxide', 'ozone'];
+// CPCB National AQI breakpoints. CO in mg/m3, everything else in ug/m3.
+const BREAKS = {
+  pm25: [30, 60, 90, 120, 250], pm10: [50, 100, 250, 350, 430], no2: [40, 80, 180, 280, 400],
+  so2: [40, 80, 380, 800, 1600], co: [1, 2, 10, 17, 34], o3: [50, 100, 168, 208, 748]
 };
+const INDEX = [0, 50, 100, 200, 300, 400];
+const WINDOW = { pm25: 24, pm10: 24, no2: 24, so2: 24, co: 8, o3: 8 };
 
-var districtCenters = {
-  Trichy:      [10.79,78.70],
-  Chennai:     [13.08,80.27],
-  Coimbatore:  [11.00,76.97],
-  Madurai:     [9.93,78.12],
-  Cuddalore:   [11.75,79.77],
-  Salem:       [11.67,78.15],
-  Vellore:     [12.92,79.13],
-  Tirunelveli: [8.73,77.70],
-  Thanjavur:   [10.79,79.14]
-};
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const range = n => Array.from({ length: n }, (_, i) => i);
 
-var hotspotsByDistrict = {
-  Trichy:[
-    {rank:1,name:'Ariyalur Industrial Zone',type:'Cement & chemical plants',val:8.2,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:2,name:'Trichy North Corridor',type:'Traffic + biomass burning',val:5.1,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:3,name:'Ponnagar Industrial',type:'Foundry & metal works',val:3.4,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:4,name:'Srirangam Urban',type:'Vehicle emissions',val:1.9,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ],
-  Chennai:[
-    {rank:1,name:'Manali Petrochemical',type:'Refinery & petrochemicals',val:9.4,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:2,name:'Ambattur SIPCOT',type:'Manufacturing cluster',val:6.2,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:3,name:'Ennore Port Zone',type:'Thermal plant + shipping',val:5.8,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:4,name:'Anna Salai Corridor',type:'Dense traffic zone',val:2.4,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'}
-  ],
-  Coimbatore:[
-    {rank:1,name:'Ganapathy Industrial',type:'Textile & dyeing mills',val:5.1,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:2,name:'Peelamedu Traffic Zone',type:'Dense commercial corridor',val:3.2,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:3,name:'Singanallur Lake Area',type:'Mixed residential',val:1.6,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ],
-  Madurai:[
-    {rank:1,name:'Kappalur SIDCO',type:'Dyeing & processing units',val:7.1,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:2,name:'Madurai North Traffic',type:'Dense vehicle corridor',val:4.4,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:3,name:'Tirunagar Residential',type:'Household + small industry',val:2.1,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ],
-  Cuddalore:[
-    {rank:1,name:'Cuddalore SIPCOT Phase 1',type:'Petrochemical & textile',val:11.2,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:2,name:'SIPCOT Phase 2',type:'Dye & chemical units',val:7.8,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:3,name:'Panruti Biomass Zone',type:'Paddy burning / biomass',val:4.2,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'}
-  ],
-  Salem:[
-    {rank:1,name:'Salem Steel Plant Area',type:'Steel & metal industry',val:6.4,color:'#d03b3b',badge:'CRITICAL',badgeBg:'rgba(163,45,45,0.2)',badgeColor:'#f09595'},
-    {rank:2,name:'Mettur Industrial Zone',type:'Chemical manufacturing',val:4.8,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:3,name:'Salem Junction Corridor',type:'Traffic + freight hub',val:2.6,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'}
-  ],
-  Vellore:[
-    {rank:1,name:'Ranipet Industrial Area',type:'Tannery & leather units',val:5.8,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:2,name:'Vellore Urban Core',type:'Traffic + small industry',val:3.1,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:3,name:'Gudiyatham Textile',type:'Textile processing units',val:1.8,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ],
-  Tirunelveli:[
-    {rank:1,name:'Tirunelveli Industrial',type:'Mixed light industry',val:3.4,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:2,name:'Palayamkottai Urban',type:'Traffic + residential',val:1.8,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'},
-    {rank:3,name:'Thoothukudi Road',type:'Freight vehicle corridor',val:1.2,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ],
-  Thanjavur:[
-    {rank:1,name:'Thanjavur Sugar Mills',type:'Sugar & distillery units',val:5.2,color:'#ec835a',badge:'HIGH',badgeBg:'rgba(153,60,29,0.2)',badgeColor:'#f0a878'},
-    {rank:2,name:'Kumbakonam Industrial',type:'Brass & bronze casting',val:3.6,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:3,name:'Thanjavur Urban',type:'Traffic + biomass cooking',val:1.7,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ]
-};
-
-function matchDistrict(lat, lng) {
-  var names = Object.keys(districtBounds);
-  for (var i = 0; i < names.length; i++) {
-    var name = names[i];
-    var b = districtBounds[name];
-    if (lat >= b[0] && lat <= b[1] && lng >= b[2] && lng <= b[3]) return name;
+function subIndex(key, value) {
+  let low = 0;
+  for (let i = 0; i < 5; i++) {
+    const high = BREAKS[key][i];
+    if (value <= high) return INDEX[i] + (value - low) / (high - low) * (INDEX[i + 1] - INDEX[i]);
+    low = high;
   }
-  var best = null;
-  var bestDist = Infinity;
-  var cnames = Object.keys(districtCenters);
-  for (var j = 0; j < cnames.length; j++) {
-    var cn = cnames[j];
-    var c = districtCenters[cn];
-    var d = Math.sqrt(Math.pow(lat - c[0], 2) + Math.pow(lng - c[1], 2));
-    if (d < bestDist) { bestDist = d; best = cn; }
-  }
-  return best;
+  return Math.min(500, 400 + (value - low) / low * 100);
 }
-
-function getHotspots(d) {
-  return hotspotsByDistrict[d] || [
-    {rank:1,name:d+' Industrial Area',type:'Mixed industry',val:4.2,color:'#fab219',badge:'MEDIUM',badgeBg:'rgba(133,79,11,0.2)',badgeColor:'#fad060'},
-    {rank:2,name:d+' Urban Core',type:'Traffic + residential',val:2.1,color:'#1baf7a',badge:'LOW',badgeBg:'rgba(15,110,86,0.15)',badgeColor:'#9fe1cb'}
-  ];
-}
-
-function getForecast(d) {
-  var base = districtData[d] ? districtData[d].aqi : 120;
-  var pm = districtData[d] ? districtData[d].pm25 : 60;
-  return [
-    {time:'Today — Evening (18:00–21:00)',aqi:Math.round(base*1.12),pm25:Math.round(pm*1.1),hcho:'Moderate rise',confidence:92,
-     reasons:[
-       {text:'<strong>Rush-hour traffic surge</strong> — vehicle density peaks between 17:00–20:00, releasing NO₂ and CO at 2.4× average rate.',color:'#ec835a'},
-       {text:'<strong>Wind speed drops to 4 km/h</strong> — low dispersal means pollutants accumulate near ground level instead of clearing.',color:'#2a78d6'},
-       {text:'<strong>Industrial shift-change emissions</strong> — factory activity spike as second shift begins in industrial zones.',color:'#fab219'}
-     ],
-     advisory:{text:'Avoid outdoor exercise after 17:00. Keep windows closed. Wear N95 if stepping out.',bg:'rgba(237,161,0,0.1)',border:'#eda100',color:'#fad060'}},
-    {time:'Tonight — Night (21:00–06:00)',aqi:Math.round(base*0.88),pm25:Math.round(pm*0.82),hcho:'Decreasing',confidence:88,
-     reasons:[
-       {text:'<strong>Traffic volume falls by 70%</strong> — fewer vehicles on roads significantly reduces primary pollutant emission.',color:'#1baf7a'},
-       {text:'<strong>Temperature inversion risk</strong> — cooler night air traps pollutants close to the surface in low-lying areas.',color:'#fab219'},
-       {text:'<strong>Industrial activity slows</strong> — most factories reduce output or enter maintenance mode after 22:00.',color:'#1baf7a'}
-     ],
-     advisory:{text:'Air quality improves. Safe for short outdoor activities in residential zones. Avoid industrial areas.',bg:'rgba(27,175,122,0.08)',border:'#1baf7a',color:'#9fe1cb'}},
-    {time:'Tomorrow — Morning (06:00–12:00)',aqi:Math.round(base*0.94),pm25:Math.round(pm*0.88),hcho:'Low to moderate',confidence:86,
-     reasons:[
-       {text:'<strong>Morning inversion layer breaks by 09:00</strong> — rising temperatures allow vertical mixing and pollutant dispersal.',color:'#1baf7a'},
-       {text:'<strong>Morning traffic builds from 07:00</strong> — school and office rush contributes a 30% emission increase.',color:'#fab219'},
-       {text:'<strong>Cooler morning temperatures slow HCHO formation</strong> — photochemical reactions are slower before solar noon.',color:'#2a78d6'}
-     ],
-     advisory:{text:'Moderate air. Morning walkers should plan exercise before 07:00 or after 10:00 for cleaner air.',bg:'rgba(42,120,214,0.08)',border:'#2a78d6',color:'#6ab0f5'}},
-    {time:'Tomorrow — Afternoon (12:00–18:00)',aqi:Math.round(base*1.18),pm25:Math.round(pm*1.15),hcho:'High — Solar peak',confidence:84,
-     reasons:[
-       {text:'<strong>Peak solar radiation drives photochemistry</strong> — UV at solar noon converts NO₂ + VOCs into ground-level ozone and secondary HCHO.',color:'#d03b3b'},
-       {text:'<strong>Temperature reaches 36–38°C</strong> — high heat accelerates chemical reaction rates, amplifying ozone and particulate formation.',color:'#d03b3b'},
-       {text:'<strong>Industrial HCHO emissions accumulate</strong> — 6-hour build-up from morning operations with insufficient wind dispersal.',color:'#ec835a'}
-     ],
-     advisory:{text:'High pollution window. Avoid outdoor activity 12:00–16:00. Children and elderly should stay indoors.',bg:'rgba(208,59,59,0.1)',border:'#d03b3b',color:'#f09595'}},
-    {time:'Day 3 — Morning',aqi:Math.round(base*1.05),pm25:Math.round(pm*1.0),hcho:'Moderate',confidence:79,
-     reasons:[
-       {text:'<strong>IMD forecast: mild SE wind at 12 km/h</strong> — moderate wind helps clear accumulated overnight pollutants from urban core.',color:'#1baf7a'},
-       {text:'<strong>Lingering industrial HCHO from day 2</strong> — secondary pollutants formed yesterday persist in boundary layer.',color:'#fab219'},
-       {text:'<strong>No rain forecast</strong> — wet scavenging is absent, so PM2.5 remains elevated.',color:'#ec835a'}
-     ],
-     advisory:{text:'Moderate. Outdoor activity is acceptable in morning hours. Stay updated as forecast evolves.',bg:'rgba(237,161,0,0.08)',border:'#eda100',color:'#fad060'}},
-    {time:'Day 3 — Afternoon',aqi:Math.round(base*1.22),pm25:Math.round(pm*1.18),hcho:'Peak of 72-hr window',confidence:74,
-     reasons:[
-       {text:'<strong>Cumulative pollutant build-up over 3 days</strong> — 72-hour accumulation with no rain creates the worst air quality window of the forecast.',color:'#d03b3b'},
-       {text:'<strong>Satellite HCHO shows hotspot expansion</strong> — industrial plumes expected to merge under SE wind pattern.',color:'#d03b3b'},
-       {text:'<strong>Ozone reaches 3-day high</strong> — sustained high temperatures and NOx availability drive ozone to its highest predicted level.',color:'#ec835a'}
-     ],
-     advisory:{text:'Worst air quality of the 72-hour window. Strict indoor advisory. Government may issue orange alert.',bg:'rgba(208,59,59,0.15)',border:'#d03b3b',color:'#f09595'}},
-    {time:'Day 3 — Evening',aqi:Math.round(base*0.96),pm25:Math.round(pm*0.9),hcho:'Declining',confidence:70,
-     reasons:[
-       {text:'<strong>Wind speed forecast to increase to 18 km/h</strong> — stronger evening sea breeze from Bay of Bengal begins flushing accumulated pollutants.',color:'#1baf7a'},
-       {text:'<strong>Solar radiation decreases after 16:00</strong> — photochemical production of ozone and secondary HCHO slows significantly.',color:'#2a78d6'},
-       {text:'<strong>Industrial evening slowdown</strong> — shift-end at major plants reduces primary HCHO source strength.',color:'#1baf7a'}
-     ],
-     advisory:{text:'Air quality improving through the evening. Ventilate homes after 19:00 as conditions clear.',bg:'rgba(27,175,122,0.08)',border:'#1baf7a',color:'#9fe1cb'}},
-    {time:'Day 4 — Outlook',aqi:Math.round(base*0.82),pm25:Math.round(pm*0.76),hcho:'Low — recovery phase',confidence:62,
-     reasons:[
-       {text:'<strong>IMD forecast: 60% chance of light rain</strong> — precipitation would wash out PM2.5 and HCHO, causing the biggest single-event improvement.',color:'#1baf7a'},
-       {text:'<strong>Wind direction shifts to NE at 22 km/h</strong> — cleaner air mass from ocean replaces stagnant urban air.',color:'#1baf7a'},
-       {text:'<strong>Confidence drops to 62%</strong> — 4-day weather forecasts carry higher uncertainty; rain probability is the key swing factor.',color:'#2a78d6'}
-     ],
-     advisory:{text:'Conditions expected to improve significantly. If rain occurs, expect Good or Satisfactory AQI by afternoon.',bg:'rgba(27,175,122,0.1)',border:'#1baf7a',color:'#9fe1cb'}}
-  ];
-}
-
-function selectDistrict(d) {
-  selectedDistrict = d;
-  var btns = document.querySelectorAll('.dist-btn');
-  for (var i = 0; i < btns.length; i++) {
-    btns[i].classList.toggle('selected', btns[i].textContent.trim() === d);
-  }
-  document.getElementById('loc-detected').style.display = 'none';
-  document.getElementById('loc-error').style.display = 'none';
-  document.getElementById('loc-warning').style.display = 'none';
-  document.getElementById('proceed-btn').disabled = false;
-}
-
-function resetLocBtn() {
-  var btn = document.getElementById('loc-btn');
-  btn.classList.remove('detecting');
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg> Detect my current location';
-}
-
-function showLocError(msg) {
-  resetLocBtn();
-  document.getElementById('loc-detected').style.display = 'none';
-  document.getElementById('loc-warning').style.display = 'none';
-  document.getElementById('loc-error-text').textContent = msg;
-  document.getElementById('loc-error').style.display = 'flex';
-}
-
-function detectLocation() {
-  if (!navigator.geolocation) {
-    showLocError('Geolocation is not supported by your browser. Please select a district manually.');
-    return;
-  }
-  var btn = document.getElementById('loc-btn');
-  btn.classList.add('detecting');
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Detecting location…';
-  document.getElementById('loc-detected').style.display = 'none';
-  document.getElementById('loc-error').style.display = 'none';
-  document.getElementById('loc-warning').style.display = 'none';
-
-  navigator.geolocation.getCurrentPosition(
-    function(pos) {
-      var lat = pos.coords.latitude;
-      var lng = pos.coords.longitude;
-      var accuracy = pos.coords.accuracy;
-      var matched = matchDistrict(lat, lng);
-      selectedDistrict = matched;
-      var btns = document.querySelectorAll('.dist-btn');
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('selected', btns[i].textContent.trim() === matched);
-      }
-
-      var accKm = (accuracy / 1000).toFixed(1);
-      var coordStr = lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E (±' + accKm + ' km)';
-
-      if (accuracy > 10000) {
-        document.getElementById('loc-warning-text').textContent =
-          'Low-accuracy location (±' + accKm + ' km). Your device likely used network-based ' +
-          'positioning instead of GPS, so the matched district may be wrong. ' +
-          'Please double check, or just tap your district above.';
-        document.getElementById('loc-warning').style.display = 'flex';
-      }
-
-      fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json&zoom=10', {
-        headers: { 'Accept-Language': 'en' }
-      }).then(function(res) { return res.json(); }).then(function(data) {
-        var addr = data.address || {};
-        var place = addr.city || addr.town || addr.county || addr.state_district || '';
-        var state = addr.state || '';
-        var parts = [place, state].filter(function(x) { return x; });
-        var placeName = parts.length ? parts.join(', ') : coordStr;
-        document.getElementById('loc-detected-text').textContent =
-          'Detected: ' + placeName + ' (' + coordStr + ') → matched to ' + matched + ' District';
-        document.getElementById('loc-detected').style.display = 'flex';
-        document.getElementById('proceed-btn').disabled = false;
-        resetLocBtn();
-      }).catch(function() {
-        document.getElementById('loc-detected-text').textContent =
-          coordStr + ' → matched to ' + matched + ' District';
-        document.getElementById('loc-detected').style.display = 'flex';
-        document.getElementById('proceed-btn').disabled = false;
-        resetLocBtn();
-      });
-    },
-    function(err) {
-      var msg;
-      if (err.code === 1) msg = 'Location permission denied. Please allow access in your browser settings or select a district manually.';
-      else if (err.code === 2) msg = 'Location unavailable. Check your GPS or network and try again.';
-      else if (err.code === 3) msg = 'Location request timed out. Please try again or select a district manually.';
-      else msg = 'Could not detect location. Please select a district manually.';
-      showLocError(msg);
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-  );
-}
-
-function aqiColor(v) {
-  if (v <= 50)  return '#1baf7a';
-  if (v <= 100) return '#2a78d6';
-  if (v <= 200) return '#eda100';
-  if (v <= 300) return '#eb6834';
-  if (v <= 400) return '#e34948';
-  return '#4a3aa7';
-}
-
-function aqiLabel(v) {
-  if (v <= 50)  return 'Good';
-  if (v <= 100) return 'Satisfactory';
-  if (v <= 200) return 'Moderate';
-  if (v <= 300) return 'Poor';
-  if (v <= 400) return 'Very Poor';
+function category(aqi) {
+  if (aqi <= 50) return 'Good';
+  if (aqi <= 100) return 'Satisfactory';
+  if (aqi <= 200) return 'Moderate';
+  if (aqi <= 300) return 'Poor';
+  if (aqi <= 400) return 'Very Poor';
   return 'Severe';
 }
+const ADVICE = {
+  'Good': 'Air is good. Outdoor activity is fine.',
+  'Satisfactory': 'Sensitive people may feel minor breathing discomfort.',
+  'Moderate': 'Children, older people and people with lung or heart disease should limit long outdoor exertion.',
+  'Poor': 'Reduce outdoor exertion. Sensitive groups should stay indoors where possible.',
+  'Very Poor': 'Avoid outdoor exercise. Wear a well fitted N95 mask if you must go out.',
+  'Severe': 'Stay indoors and avoid physical exertion. Seek medical help if you have breathing trouble.'
+};
+const advice = aqi => ADVICE[category(aqi)];
 
-function show(s) {
-  var screens = ['location', 'ranking', 'forecast'];
-  for (var i = 0; i < screens.length; i++) {
-    var el = document.getElementById('screen-' + screens[i]);
-    el.style.display = 'none';
-  }
-  var target = document.getElementById('screen-' + s);
-  target.style.display = s === 'location' ? 'flex' : 'block';
-  target.classList.remove('screen');
-  void target.offsetWidth;
-  target.classList.add('screen');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+/** AQI at hour i using trailing 24 h (PM, NO2, SO2) and 8 h (CO, O3) averages. */
+function aqiAt(series, i) {
+  let aqi = -1, main = '';
+  KEYS.forEach((key, k) => {
+    const value = subIndex(key, mean(series.slice(Math.max(0, i - WINDOW[key] + 1), i + 1).map(r => r[k])));
+    if (value > aqi) { aqi = value; main = key; }
+  });
+  return { aqi: Math.round(aqi), main };
 }
 
-function goBack(s) {
-  if (s === 'location') {
-    document.getElementById('screen-ranking').style.display = 'none';
-    document.getElementById('screen-location').style.display = 'flex';
-  } else {
-    show('ranking');
+/* ------------------------------------------------------------ small neural network */
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(list, rand) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
   }
+  return list;
 }
 
-function goToRanking() {
-  var d = selectedDistrict;
-  var data = districtData[d] || { aqi:120, level:'Moderate', color:'#eda100', pm25:60, pm10:100, no2:50, so2:30, co:1.2, o3:45 };
-
-  document.getElementById('rank-title').textContent = d + ' — Air Quality Rankings';
-  document.getElementById('rank-aqi-val').textContent = data.aqi;
-  document.getElementById('rank-aqi-val').style.color = data.color;
-  document.getElementById('rank-aqi-level').textContent = data.level;
-  document.getElementById('rank-aqi-level').style.color = data.color;
-  document.getElementById('rank-aqi-district').textContent = d + ' District, Tamil Nadu';
-  document.getElementById('rank-time').textContent = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-  document.getElementById('overall-aqi-card').style.borderLeft = '4px solid ' + data.color;
-
-  var pollutants = [
-    { name:'PM2.5', val:data.pm25, limit:60,  unit:'µg/m³', max:200 },
-    { name:'PM10',  val:data.pm10, limit:100, unit:'µg/m³', max:350 },
-    { name:'NO₂',   val:data.no2,  limit:80,  unit:'µg/m³', max:200 },
-    { name:'SO₂',   val:data.so2,  limit:80,  unit:'µg/m³', max:200 },
-    { name:'CO',    val:data.co,   limit:4.0, unit:'mg/m³',  max:10  },
-    { name:'O₃',    val:data.o3,   limit:100, unit:'µg/m³', max:200 }
-  ];
-  for (var i = 0; i < pollutants.length; i++) {
-    pollutants[i].ratio = pollutants[i].val / pollutants[i].limit;
+/** One hidden layer (tanh), trained with backpropagation and the Adam optimiser. */
+class Net {
+  constructor(inputs, hidden, outputs, rand) {
+    Object.assign(this, { inputs, hidden, outputs, step: 0 });
+    const weights = (n, scale) => Float64Array.from({ length: n }, () => (rand() * 2 - 1) * scale);
+    this.p = [weights(inputs * hidden, Math.sqrt(6 / (inputs + hidden))), new Float64Array(hidden),
+      weights(hidden * outputs, Math.sqrt(6 / (hidden + outputs)) * 0.1), new Float64Array(outputs)];
+    this.g = this.p.map(a => new Float64Array(a.length));
+    this.m = this.p.map(a => new Float64Array(a.length));
+    this.v = this.p.map(a => new Float64Array(a.length));
   }
-  pollutants.sort(function(a, b) { return b.ratio - a.ratio; });
-
-  var pollHtml = '';
-  for (var pi = 0; pi < pollutants.length; pi++) {
-    var p = pollutants[pi];
-    var c = p.ratio > 1.5 ? '#d03b3b' : p.ratio > 1 ? '#ec835a' : p.ratio > 0.7 ? '#fab219' : '#1baf7a';
-    var status = p.ratio > 1.5 ? 'CRITICAL' : p.ratio > 1 ? 'OVER LIMIT' : p.ratio > 0.7 ? 'ELEVATED' : 'SAFE';
-    var sbg = p.ratio > 1.5 ? 'rgba(163,45,45,0.2)' : p.ratio > 1 ? 'rgba(153,60,29,0.2)' : p.ratio > 0.7 ? 'rgba(133,79,11,0.2)' : 'rgba(15,110,86,0.15)';
-    var sc  = p.ratio > 1.5 ? '#f09595' : p.ratio > 1 ? '#f0a878' : p.ratio > 0.7 ? '#fad060' : '#9fe1cb';
-    var pct = Math.min(100, Math.round((p.val / p.max) * 100));
-    pollHtml += '<div class="poll-row">' +
-      '<div class="poll-rank" style="background:' + sbg + ';color:' + c + '">#' + (pi+1) + '</div>' +
-      '<div class="poll-name">' + p.name + '</div>' +
-      '<div class="poll-bar-wrap"><div class="poll-bar" style="width:' + pct + '%;background:' + c + '"></div></div>' +
-      '<div class="poll-val" style="color:' + c + '">' + p.val + '</div>' +
-      '<div class="poll-unit">' + p.unit + '</div>' +
-      '<div class="poll-status" style="background:' + sbg + ';color:' + sc + '">' + status + '</div>' +
-      '</div>';
-  }
-  document.getElementById('pollutant-list').innerHTML = pollHtml;
-
-  var hs = getHotspots(d);
-  var hsHtml = '';
-  for (var hi = 0; hi < hs.length; hi++) {
-    var h = hs[hi];
-    hsHtml += '<div class="hs-row">' +
-      '<div class="hs-rank-num" style="color:' + h.color + '">' + h.rank + '</div>' +
-      '<div class="hs-dot" style="background:' + h.color + '"></div>' +
-      '<div class="hs-info"><div class="hs-name">' + h.name + '</div><div class="hs-type">' + h.type + '</div></div>' +
-      '<div><div class="hs-conc" style="color:' + h.color + '">' + h.val + '</div><div class="hs-unit">×10⁻⁵ mol/m²</div></div>' +
-      '<div class="hs-badge" style="background:' + h.badgeBg + ';color:' + h.badgeColor + '">' + h.badge + '</div>' +
-      '</div>';
-  }
-  document.getElementById('hotspot-list').innerHTML = hsHtml;
-
-  show('ranking');
-}
-
-function goToForecast() {
-  var d = selectedDistrict;
-  document.getElementById('fc-title').textContent = d + ' — 72-Hour AQI Forecast';
-  document.getElementById('fc-sub').textContent = 'XGBoost + LSTM · Each prediction shows the reason why AQI will change';
-
-  var forecasts = getForecast(d);
-  var html = '';
-  for (var i = 0; i < forecasts.length; i++) {
-    var f = forecasts[i];
-    var c = aqiColor(f.aqi);
-    var label = aqiLabel(f.aqi);
-    var reasonsHtml = '';
-    for (var ri = 0; ri < f.reasons.length; ri++) {
-      var r = f.reasons[ri];
-      reasonsHtml += '<div class="reason-item" style="background:' + r.color + '11;border-left:3px solid ' + r.color + '">' +
-        '<div class="reason-dot" style="background:' + r.color + '"></div>' +
-        '<div class="reason-text">' + r.text + '</div>' +
-        '</div>';
+  forward(x) {
+    const [w1, b1, w2, b2] = this.p;
+    const h = new Float64Array(this.hidden), out = new Float64Array(this.outputs);
+    for (let j = 0; j < this.hidden; j++) {
+      let s = b1[j];
+      for (let i = 0; i < this.inputs; i++) s += w1[j * this.inputs + i] * x[i];
+      h[j] = Math.tanh(s);
     }
-    html += '<div class="forecast-card" id="fc-card-' + i + '">' +
-      '<div class="fc-header" onclick="toggleFC(' + i + ')">' +
-        '<div>' +
-          '<div class="fc-time">' + f.time + '</div>' +
-          '<div style="font-size:11px;color:var(--muted);margin-top:2px">HCHO: ' + f.hcho + ' · Confidence: ' + f.confidence + '%</div>' +
-        '</div>' +
-        '<div class="fc-aqi-pill" style="background:' + c + '22;color:' + c + ';border:1px solid ' + c + '55">AQI ' + f.aqi + ' · ' + label + '</div>' +
-        '<div class="fc-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>' +
-      '</div>' +
-      '<div class="fc-body">' +
-        '<div class="fc-body-grid">' +
-          '<div class="fc-stat"><div class="fc-stat-label">Predicted AQI</div><div class="fc-stat-val" style="color:' + c + '">' + f.aqi + ' — ' + label + '</div></div>' +
-          '<div class="fc-stat"><div class="fc-stat-label">PM2.5 forecast</div><div class="fc-stat-val">' + f.pm25 + ' µg/m³</div></div>' +
-          '<div class="fc-stat"><div class="fc-stat-label">HCHO trend</div><div class="fc-stat-val">' + f.hcho + '</div></div>' +
-          '<div class="fc-stat"><div class="fc-stat-label">Model confidence</div><div class="fc-stat-val">' + f.confidence + '%</div></div>' +
-        '</div>' +
-        '<div class="reason-section">' +
-          '<div class="reason-label">Why will AQI be ' + f.aqi + '?</div>' +
-          '<div class="reason-list">' + reasonsHtml + '</div>' +
-        '</div>' +
-        '<div class="health-advisory" style="background:' + f.advisory.bg + ';border-color:' + f.advisory.border + ';color:' + f.advisory.color + ';margin-top:10px">' +
-          '🩺 <strong>Health advisory:</strong> ' + f.advisory.text +
-        '</div>' +
-      '</div>' +
-      '</div>';
+    for (let k = 0; k < this.outputs; k++) {
+      let s = b2[k];
+      for (let j = 0; j < this.hidden; j++) s += w2[k * this.hidden + j] * h[j];
+      out[k] = s;
+    }
+    return { h, out };
   }
-  document.getElementById('forecast-list').innerHTML = html;
-  setTimeout(function() { toggleFC(0); }, 100);
-  show('forecast');
+  /** lossGradient(output, sampleIndex) returns d(loss)/d(output). */
+  train(inputs, lossGradient, { epochs, batch, rate }, rand) {
+    const order = range(inputs.length);
+    for (let e = 0; e < epochs; e++) {
+      shuffle(order, rand);
+      for (let start = 0; start < order.length; start += batch) {
+        const ids = order.slice(start, start + batch);
+        this.g.forEach(a => a.fill(0));
+        for (const id of ids) {
+          const x = inputs[id], { h, out } = this.forward(x), d = lossGradient(out, id);
+          const [, , w2] = this.p, [g1, gb1, g2, gb2] = this.g;
+          for (let k = 0; k < this.outputs; k++) {
+            gb2[k] += d[k];
+            for (let j = 0; j < this.hidden; j++) g2[k * this.hidden + j] += d[k] * h[j];
+          }
+          for (let j = 0; j < this.hidden; j++) {
+            let back = 0;
+            for (let k = 0; k < this.outputs; k++) back += d[k] * w2[k * this.hidden + j];
+            back *= 1 - h[j] * h[j];
+            gb1[j] += back;
+            for (let i = 0; i < this.inputs; i++) g1[j * this.inputs + i] += back * x[i];
+          }
+        }
+        this.step++;
+        this.p.forEach((param, n) => {
+          for (let i = 0; i < param.length; i++) {
+            const grad = this.g[n][i] / ids.length + 1e-4 * param[i];
+            this.m[n][i] = 0.9 * this.m[n][i] + 0.1 * grad;
+            this.v[n][i] = 0.999 * this.v[n][i] + 0.001 * grad * grad;
+            const m = this.m[n][i] / (1 - 0.9 ** this.step), v = this.v[n][i] / (1 - 0.999 ** this.step);
+            param[i] -= rate * m / (Math.sqrt(v) + 1e-8);
+          }
+        });
+      }
+    }
+  }
 }
 
-function toggleFC(i) {
-  var card = document.getElementById('fc-card-' + i);
-  if (card) card.classList.toggle('expanded');
+/* ------------------------------------------------------------ data */
+// Times are kept as India Standard Time strings such as "2026-11-27T07:00".
+const nowHour = () => new Date(Date.now() + 5.5 * HOUR).toISOString().slice(0, 13) + ':00';
+const shift = (time, hours) => new Date(Date.parse(time + 'Z') + hours * HOUR).toISOString().slice(0, 16);
+const hourOf = time => Number(time.slice(11, 13));
+const lastIndex = times => times.reduce((last, t, i) => (t <= nowHour() ? i : last), -1);
+
+async function getJson(url, params) {
+  const response = await fetch(url + '?' + new URLSearchParams(params), { signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error('Data service returned ' + response.status);
+  return response.json();
 }
+/** Replace missing values with the previous (or first known) value. */
+function fill(values) {
+  let known = values.find(v => v !== null && v !== undefined);
+  if (known === undefined) throw new Error('A variable has no data');
+  return values.map(v => (known = v ?? known));
+}
+function toAir(hourly) {
+  const columns = API_NAMES.map(n => fill(hourly[n]));
+  columns[4] = columns[4].map(v => v / 1000);          // CO: ug/m3 -> mg/m3
+  return hourly.time.map((_, i) => columns.map(c => c[i]));
+}
+function synthetic(name) {
+  const rand = seeded([...name].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7));
+  const base = 25 + rand() * 50, start = shift(nowHour(), -PAST_DAYS * 24);
+  const times = [], air = [], weather = [];
+  let drift = 0;
+  for (let i = 0; i <= PAST_DAYS * 24 + HORIZON; i++) {
+    const t = shift(start, i), h = hourOf(t);
+    drift = 0.97 * drift + (rand() - 0.5) * 0.14;
+    const traffic = Math.exp(-((h - 9) ** 2) / 8) + Math.exp(-((h - 19) ** 2) / 8);
+    const m = Math.max(0.3, 1 + 0.35 * traffic + drift), pm = base * m + (rand() - 0.5) * 6;
+    const sun = Math.max(0, Math.sin((h - 6) / 12 * Math.PI));
+    times.push(t);
+    air.push([Math.max(2, pm), Math.max(4, pm * 1.6), Math.max(2, 25 * m), Math.max(1, 12 * m),
+      Math.max(0.1, 0.6 * m), Math.max(5, 30 + 50 * sun)]);
+    weather.push({ temp: 25 + 6 * sun, wind: Math.max(1, 10 - 5 * drift), rain: 0, humidity: 70 });
+  }
+  return { times, air, weather };
+}
+async function live(name) {
+  const [latitude, longitude] = DISTRICTS[name];
+  const common = { latitude, longitude, past_days: PAST_DAYS, forecast_days: 5, timezone: 'Asia/Kolkata' };
+  const [a, w] = await Promise.all([
+    getJson('https://air-quality-api.open-meteo.com/v1/air-quality', { ...common, hourly: API_NAMES.join(',') }),
+    getJson('https://api.open-meteo.com/v1/forecast',
+      { ...common, hourly: 'temperature_2m,wind_speed_10m,precipitation,relative_humidity_2m' })
+  ]);
+  const h = w.hourly;
+  const byTime = new Map(h.time.map((t, i) => [t, {
+    temp: h.temperature_2m[i], wind: h.wind_speed_10m[i], rain: h.precipitation[i], humidity: h.relative_humidity_2m[i]
+  }]));
+  return { times: a.hourly.time, air: toAir(a.hourly), weather: a.hourly.time.map(t => byTime.get(t) || {}) };
+}
+
+/* ------------------------------------------------------------ forecast */
+/** Learns how each pollutant will differ from its latest 24 h average, 1 to 72 hours ahead. */
+function trainForecaster(times, air, end) {
+  const rand = seeded(7);
+  const logs = air.slice(0, end + 1).map(r => r.map(v => Math.log1p(Math.max(0, v))));
+  const origins = range(end + 1).filter(i => i >= 47 && i + HORIZON <= end && i % 3 === 0);
+  if (origins.length < 60) throw new Error('Not enough history to train');
+  const testCount = Math.max(10, Math.floor(origins.length * 0.15));
+  const testOrigins = origins.slice(-testCount), cut = testOrigins[0];
+  const trainOrigins = origins.filter(i => i + HORIZON <= cut);   // targets never reach the test period
+  const centre = KEYS.map((_, k) => mean(logs.slice(0, cut + 1).map(r => r[k])));
+  const spread = KEYS.map((_, k) => Math.max(1e-3,
+    Math.sqrt(mean(logs.slice(0, cut + 1).map(r => (r[k] - centre[k]) ** 2)))));
+  const z = logs.map(r => r.map((v, k) => (v - centre[k]) / spread[k]));
+  const dayMean = i => KEYS.map((_, k) => mean(z.slice(i - 23, i + 1).map(r => r[k])));
+
+  function features(i, h, average) {
+    const sameHour = z[i + h - 24 * Math.ceil(h / 24)];          // latest known value at the target hour
+    const angle = (hourOf(times[i]) + h) / 24 * 2 * Math.PI;
+    return [...z[i].map((v, k) => v - average[k]), ...sameHour.map((v, k) => v - average[k]),
+      ...average, Math.sin(angle), Math.cos(angle), h / HORIZON];
+  }
+  const inputs = [], targets = [];
+  for (const i of trainOrigins) {
+    const average = dayMean(i);
+    for (let h = 1 + Math.floor(rand() * 6); h <= HORIZON; h += 6) {
+      inputs.push(features(i, h, average));
+      targets.push(z[i + h].map((v, k) => v - average[k]));
+    }
+  }
+  const net = new Net(21, 24, 6, rand);
+  // Huber-style gradient: large errors have limited influence
+  net.train(inputs, (out, id) => out.map((v, k) => Math.max(-1, Math.min(1, v - targets[id][k]))),
+    { epochs: 12, batch: 32, rate: 0.006 }, rand);
+
+  function predict(i) {
+    const average = dayMean(i);
+    return range(HORIZON).map(n => Array.from(net.forward(features(i, n + 1, average)).out,
+      (v, k) => Math.max(0, Math.expm1((v + average[k]) * spread[k] + centre[k]))));
+  }
+  // Honest test: AQI error of the model against "the air stays as it is now"
+  const modelErrors = [], naiveErrors = [];
+  for (const i of testOrigins) {
+    const joined = air.slice(0, i + 1).concat(predict(i));
+    const current = aqiAt(joined, i).aqi;
+    for (let h = 6; h <= HORIZON; h += 6) {
+      const truth = aqiAt(air, i + h).aqi;
+      modelErrors.push(Math.abs(aqiAt(joined, i + h).aqi - truth));
+      naiveErrors.push(Math.abs(current - truth));
+    }
+  }
+  return {
+    future: predict(end),
+    metrics: { mae: +mean(modelErrors).toFixed(1), baseline_mae: +mean(naiveErrors).toFixed(1), test_windows: testCount }
+  };
+}
+
+/** Rule-based notes from the weather forecast. They do not explain the neural network. */
+function likelyFactors(times, weather) {
+  const notes = [];
+  const values = key => weather.map(w => w[key]).filter(v => v !== null && v !== undefined);
+  const wind = values('wind'), rain = values('rain'), temp = values('temp');
+  if (wind.length) {
+    const w = mean(wind), text = w.toFixed(0);
+    notes.push(w < 7 ? `Light wind (${text} km/h) can let pollutants build up.`
+      : w > 14 ? `Stronger wind (${text} km/h) helps disperse pollutants.` : `Moderate wind (${text} km/h).`);
+  }
+  if (rain.length) {
+    const total = rain.reduce((s, v) => s + v, 0);
+    notes.push(total >= 0.5 ? `Rain forecast (${total.toFixed(1)} mm) can wash out particles.`
+      : 'Little or no rain, so particles are not being washed out.');
+  }
+  if (temp.length) notes.push(`Temperature ${Math.min(...temp).toFixed(0)} to ${Math.max(...temp).toFixed(0)} °C.`);
+  const hours = times.map(hourOf);
+  if (hours.some(h => [8, 9, 18, 19].includes(h))) notes.push('Includes usual traffic peak hours.');
+  else if (hours.some(h => [1, 2, 3].includes(h))) notes.push('Night hours: less traffic, but cooler still air can trap pollution.');
+  return notes;
+}
+
+const cache = new Map();
+/** Shares one running job between simultaneous requests and caches the result. */
+function cached(key, work) {
+  const hit = cache.get(key);
+  if (hit && hit.hour === nowHour() && Date.now() < hit.expires) return hit.promise;
+  const entry = { hour: nowHour(), expires: Infinity };
+  entry.promise = work().then(result => {
+    // failed live requests are retried after one minute instead of thirty
+    entry.expires = Date.now() + (result.source === 'sample' && !OFFLINE ? 60000 : CACHE_MS);
+    return result;
+  }).catch(error => { cache.delete(key); throw error; });
+  cache.set(key, entry);
+  return entry.promise;
+}
+
+async function buildReport(name) {
+  let source = OFFLINE ? 'sample' : 'live', data, model, end;
+  const prepare = d => { data = d; end = lastIndex(d.times); model = trainForecaster(d.times, d.air, end); };
+  if (!OFFLINE) {
+    try { prepare(await live(name)); }
+    catch (error) { console.error(`Live data failed for ${name}: ${error.message}`); source = 'sample'; }
+  }
+  if (source === 'sample') prepare(synthetic(name));
+  const { times, air, weather } = data, { future, metrics } = model;
+  const series = air.slice(0, end + 1).concat(future);
+  const hourly = future.map((row, h) => ({
+    time: shift(times[end], h + 1), aqi: aqiAt(series, end + 1 + h).aqi,
+    ...Object.fromEntries(KEYS.map((k, j) => [k, +row[j].toFixed(2)]))
+  }));
+  const weatherAt = new Map(times.map((t, i) => [t, weather[i]]));
+  const blocks = range(HORIZON / 6).map(b => {
+    const part = hourly.slice(b * 6, b * 6 + 6);
+    const worst = part.reduce((a, p) => (p.aqi > a.aqi ? p : a));
+    return {
+      start: part[0].time, end: part[5].time, aqi: worst.aqi, category: category(worst.aqi), pm25: worst.pm25,
+      advice: advice(worst.aqi), factors: likelyFactors(part.map(p => p.time), part.map(p => weatherAt.get(p.time) || {}))
+    };
+  });
+  const pollutants = KEYS.map((key, j) => {
+    const value = mean(air.slice(end - WINDOW[key] + 1, end + 1).map(r => r[j]));
+    return { key, value: +value.toFixed(2), limit: BREAKS[key][1], sub: Math.round(subIndex(key, value)), hours: WINDOW[key] };
+  }).sort((a, b) => b.sub - a.sub);
+  const { aqi, main } = aqiAt(series, end);
+  return {
+    district: name, source, hour: nowHour(), aqi, main, category: category(aqi), advice: advice(aqi), pollutants,
+    weather: weather[end], hourly, blocks, metrics,
+    history: range(48).map(n => ({ time: times[end - 47 + n], aqi: aqiAt(series, end - 47 + n).aqi })),
+    hotspots: (HOTSPOTS[name] || []).map(([n, type]) => ({ name: n, type }))
+  };
+}
+const districtReport = name => cached(name, () => buildReport(name));
+
+const compareAll = () => cached('_all', async () => {
+  const names = Object.keys(DISTRICTS).filter(n => n !== MINE);
+  let source = 'sample', rows;
+  if (!OFFLINE) {
+    try {
+      const result = await getJson('https://air-quality-api.open-meteo.com/v1/air-quality', {
+        latitude: names.map(n => DISTRICTS[n][0]).join(','), longitude: names.map(n => DISTRICTS[n][1]).join(','),
+        hourly: API_NAMES.join(','), past_days: 2, forecast_days: 1, timezone: 'Asia/Kolkata'
+      });
+      rows = names.map((n, i) => [n, aqiAt(toAir(result[i].hourly), lastIndex(result[i].hourly.time))]);
+      source = 'live';
+    } catch (error) { console.error('Live comparison failed: ' + error.message); rows = undefined; }
+  }
+  rows = rows || names.map(n => { const d = synthetic(n); return [n, aqiAt(d.air, lastIndex(d.times))]; });
+  return {
+    source, districts: rows.map(([name, r]) => ({
+      name, aqi: r.aqi, main: r.main, category: category(r.aqi), lat: DISTRICTS[name][0], lon: DISTRICTS[name][1]
+    })).sort((a, b) => b.aqi - a.aqi)
+  };
+});
+
+/* ------------------------------------------------------------ chat assistant */
+const INTENTS = {
+  "greet": ["hi", "hello", "hey there", "good morning", "good evening", "vanakkam"],
+  "current": ["what is the aqi", "air quality now", "how is the air today", "current pollution level", "is the air good", "aqi in my district", "how polluted is it"],
+  "forecast": ["forecast", "what about tomorrow", "future prediction", "next 3 days", "will it get worse", "aqi tomorrow", "predict air quality"],
+  "best_time": ["best time to go outside", "when should i walk", "when is the air cleanest", "good time for jogging", "when can i exercise"],
+  "health": ["health advice", "is it safe for children", "can i exercise outside", "precautions", "safe for elderly", "i have asthma what should i do", "is it safe to go out"],
+  "mask": ["should i wear a mask", "which mask", "n95", "do i need a mask today"],
+  "compare": ["cleanest district", "most polluted district", "compare districts", "best air in tamil nadu", "worst air in tamil nadu"],
+  "hotspot": ["hotspots", "pollution sources", "which areas are polluted", "industrial areas near me"],
+  "pm25": ["what is pm2.5", "explain pm25", "fine particles meaning"],
+  "pm10": ["what is pm10", "explain pm10", "coarse dust meaning"],
+  "no2": ["what is no2", "explain nitrogen dioxide"],
+  "so2": ["what is so2", "explain sulphur dioxide"],
+  "co": ["what is co", "explain carbon monoxide"],
+  "o3": ["what is o3", "explain ozone"],
+  "hcho": ["what is hcho", "explain formaldehyde", "hcho level"],
+  "aqi_scale": ["what does aqi mean", "explain aqi scale", "aqi categories", "how is aqi calculated"],
+  "model": ["how does the model work", "how accurate is the prediction", "which neural network", "where is the data from"],
+  "thanks": ["thanks", "thank you", "great", "ok bye"]
+};
+const FIXED = {
+  "greet": "Hello! Ask me about today's air, the forecast, masks, health advice or a pollutant.",
+  "pm25": "PM2.5 is particles smaller than 2.5 micrometres. They reach deep into the lungs. Common sources are vehicles, industry and burning.",
+  "pm10": "PM10 is dust particles smaller than 10 micrometres, for example from roads and construction. They irritate the nose, throat and lungs.",
+  "no2": "Nitrogen dioxide comes mainly from vehicles and fuel burning. It irritates the airways.",
+  "so2": "Sulphur dioxide comes mainly from burning coal and oil. It can trigger asthma symptoms.",
+  "co": "Carbon monoxide comes from incomplete burning. It reduces the oxygen your blood can carry.",
+  "o3": "Ground-level ozone forms in sunlight from other pollutants, usually peaking in the afternoon.",
+  "hcho": "Formaldehyde (HCHO) is a gas from industry, burning and reactions between other gases. This app does not measure it live. Satellite data such as Sentinel-5P TROPOMI is needed.",
+  "aqi_scale": "CPCB scale: 0-50 Good, 51-100 Satisfactory, 101-200 Moderate, 201-300 Poor, 301-400 Very Poor, above 400 Severe. The highest pollutant sub-index sets the AQI.",
+  "mask": "A well fitted N95 mask filters particles but not gases. It is worth wearing outdoors when AQI is Poor or worse, or earlier if you are sensitive.",
+  "thanks": "You're welcome. Breathe easy!"
+};
+
+function grams(text) {
+  const words = text.toLowerCase().replace(/[^a-z0-9. ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const padded = ` ${words.join(' ')} `;
+  return words.concat(range(padded.length - 2).map(i => padded.slice(i, i + 3)));
+}
+
+/** Neural intent classifier. Answers are filled in from the app's data. */
+class ChatBot {
+  constructor() {
+    const rand = seeded(3);
+    this.labels = Object.keys(INTENTS);
+    const samples = this.labels.flatMap((label, i) => INTENTS[label].map(text => [text, i]));
+    this.vocab = new Map([...new Set(samples.flatMap(([t]) => grams(t)))].map((g, i) => [g, i]));
+    this.known = samples.map(([t]) => new Set(grams(t)));
+    this.net = new Net(this.vocab.size, 32, this.labels.length, rand);
+    this.net.train(samples.map(([t]) => this.vector(t)),
+      (out, id) => this.softmax(out).map((p, k) => p - (k === samples[id][1] ? 1 : 0)),
+      { epochs: 120, batch: 16, rate: 0.02 }, rand);
+  }
+  vector(text) {
+    const v = new Float64Array(this.vocab.size);
+    for (const g of grams(text)) if (this.vocab.has(g)) v[this.vocab.get(g)] = 1;
+    const norm = Math.max(1, Math.hypot(...v));
+    return v.map(x => x / norm);
+  }
+  softmax(out) {
+    const top = Math.max(...out), e = Array.from(out, v => Math.exp(v - top));
+    const sum = e.reduce((s, v) => s + v, 0);
+    return e.map(v => v / sum);
+  }
+  intent(text) {
+    const tokens = new Set(grams(text));
+    if (!tokens.size) return null;
+    const overlap = Math.max(...this.known.map(k => {
+      const both = [...tokens].filter(t => k.has(t)).length;
+      return both / (tokens.size + k.size - both);
+    }));
+    const probs = this.softmax(this.net.forward(this.vector(text)).out), best = Math.max(...probs);
+    return best > 0.45 && overlap > 0.2 ? this.labels[probs.indexOf(best)] : null;
+  }
+  async reply(message, district) {
+    let low = message.toLowerCase();
+    if (/can.?t breathe|cannot breathe|difficulty breathing|trouble breathing|chest pain|breathless/.test(low)) {
+      return 'This could be an emergency. Call 108 (ambulance in Tamil Nadu) or get to a doctor now. Do not wait for the air to improve.';
+    }
+    const names = Object.keys(DISTRICTS);
+    for (const word of low.match(/[a-z]+/g) || []) {
+      const match = Object.hasOwn(ALIASES, word) ? ALIASES[word] : names.find(d => d.toLowerCase() === word);
+      if (match) {
+        district = match;
+        if (low.trim().split(/\s+/).length <= 2) low = 'air quality now';
+      }
+    }
+    const places = names.map(d => d.toLowerCase()).concat(Object.keys(ALIASES)).join('|');
+    low = low.replace(new RegExp(`\\b(in|at|for)\\s+(${places})\\b`, 'g'), '');
+    const intent = this.intent(low);
+    if (!intent) return "I'm a small assistant and didn't understand that. Try: 'air quality now', 'forecast', 'best time to walk', 'mask', 'compare districts' or 'what is PM2.5'.";
+    if (Object.hasOwn(FIXED, intent)) return FIXED[intent];
+    if (intent === 'compare') {
+      const data = await compareAll(), top = data.districts[0], bottom = data.districts.at(-1);
+      const tag = data.source === 'sample' ? ' (sample data)' : '';
+      return `Right now${tag}: highest AQI is ${top.name} (${top.aqi}), lowest is ${bottom.name} (${bottom.aqi}).`;
+    }
+    if (!Object.hasOwn(DISTRICTS, district)) return 'Please choose a district first, or type its name.';
+    const r = await districtReport(district);
+    const tag = r.source === 'sample' ? ' [sample data, not real]' : '';
+    if (intent === 'current') return `${district}: AQI ${r.aqi} (${r.category})${tag}. Main pollutant: ${r.main.toUpperCase()}. ${r.advice}`;
+    if (intent === 'health') return `${district}: AQI ${r.aqi} (${r.category})${tag}. ${r.advice} This is general guidance, not medical advice.`;
+    if (intent === 'forecast') {
+      const parts = [0, 24, 48].map(i => `next ${i + 1}-${i + 24} h peak ${Math.max(...r.hourly.slice(i, i + 24).map(p => p.aqi))}`);
+      return `${district} forecast${tag}: ${parts.join('; ')}. Forecasts can be wrong; see the Forecast page for the test error.`;
+    }
+    if (intent === 'best_time') {
+      const daytime = r.hourly.slice(0, 24).filter(p => hourOf(p.time) >= 5 && hourOf(p.time) <= 20);
+      const best = daytime.reduce((a, p) => (p.aqi < a.aqi ? p : a));
+      const when = new Date(best.time + '+05:30').toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', hour12: true });
+      return `${district}${tag}: the lowest predicted daytime AQI in the next 24 h is about ${best.aqi} around ${when}.`;
+    }
+    if (intent === 'hotspot') {
+      return r.hotspots.length ? `Areas worth checking in ${district} (illustrative, not measured): ${r.hotspots.map(h => h.name).join(', ')}.`
+        : `I have no listed areas for ${district} yet.`;
+    }
+    return `A neural network written in JavaScript, trained on up to 92 days of hourly data. On recent test data for ${district}${tag}, its average AQI error was ${r.metrics.mae} (simple 'no change' baseline: ${r.metrics.baseline_mae}). Data source: Open-Meteo / CAMS.`;
+  }
+}
+
+/* ============================================================ user interface */
+function client() {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const PAGES = ['Dashboard','Forecast','Compare','Hotspots','Health','About'];
+  const NAMES = {pm25:'PM2.5',pm10:'PM10',no2:'NO₂',so2:'SO₂',co:'CO',o3:'O₃'};
+  const COLORS = {Good:'#35c98f',Satisfactory:'#66aaf2',Moderate:'#f3b62b',Poor:'#f28a55','Very Poor':'#f06a69',Severe:'#a897f5'};
+  let districts = {}, current = 'Chennai', page = 'Dashboard', report = null, all = null, request = 0, locating = 0;
+
+  const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+  function add(parent,...kids){parent.append(...kids);return parent}
+  function card(...kids){return add(el('div','card'),...kids)}
+  function pill(cat){const p=el('span','pill',cat);p.style.background=COLORS[cat];return p}
+  function when(iso){return new Date(iso+'+05:30').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',hour:'numeric',hour12:true})}
+  function status(text){$('status').textContent=text;$('status').style.display=text?'block':'none'}
+  // answers requests inside the page (no server needed)
+  async function api(url, options){
+    const [path, query] = url.split('?');
+    await new Promise(resolve => setTimeout(resolve, 30));   // let the screen update first
+    if (path === '/api/districts') return DISTRICTS;
+    if (path === '/api/compare') return compareAll();
+    if (path === '/api/report') return districtReport(new URLSearchParams(query).get('district'));
+    const { message, district } = JSON.parse(options.body);
+    bot = bot || new ChatBot();                               // trained on the first question
+    return { reply: await bot.reply(message, district) };
+  }
+  function svg(tag, attrs, text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(text!==undefined)n.textContent=text;return n}
+
+  function trendChart(){
+    const pts=[...report.history,...report.hourly], split=report.history.length;
+    const max=Math.max(100,...pts.map(p=>p.aqi))*1.1, X=i=>40+i*(550/(pts.length-1)), Y=v=>190-v/max*175;
+    const s=svg('svg',{viewBox:'0 0 600 220',width:'100%',role:'img','aria-label':'AQI for the past 48 hours and the next 72 hours'});
+    for(let i=0;i<=4;i++){const v=Math.round(max*i/4);s.append(svg('line',{x1:40,x2:590,y1:Y(v),y2:Y(v),stroke:'var(--line)'}),svg('text',{x:4,y:Y(v)+4},v))}
+    const line=(from,to,dash)=>svg('polyline',{fill:'none',stroke:'var(--link)','stroke-width':2.5,'stroke-dasharray':dash,points:pts.slice(from,to).map((p,i)=>X(i+from)+','+Y(p.aqi)).join(' ')});
+    s.append(line(0,split,''),line(split-1,pts.length,'6 4'),svg('line',{x1:X(split-1),x2:X(split-1),y1:10,y2:190,stroke:'var(--warn)'}),
+      svg('text',{x:X(split-1)-12,y:210},'Now'),svg('text',{x:40,y:210},'−48 h'),svg('text',{x:550,y:210},'+72 h'));
+    return s;
+  }
+
+  function districtMap(data){
+    const byName=Object.fromEntries(data.districts.map(d=>[d.name,d]));
+    const px=lon=>10+(lon-MAP.lon)*MAP.kx, py=lat=>10+(MAP.lat-lat)*MAP.ky;
+    const s=svg('svg',{viewBox:`0 0 ${MAP.width+45} ${MAP.height}`,class:'tnmap',role:'group','aria-label':'Map of Tamil Nadu districts coloured by AQI'});
+    const info=el('div','mapinfo','Point at a district to see its air quality. Click or tap it to open.');
+    const shapes=svg('g',{}),labels=svg('g',{'aria-hidden':'true'});
+    const describe=d=>`${d.name}: AQI ${d.aqi} (${d.category}) · main pollutant ${NAMES[d.main]}`;
+    function activate(node,d){
+      node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',describe(d));
+      node.append(svg('title',{},describe(d)));
+      node.onpointerenter=node.onfocus=()=>info.textContent=describe(d);
+      node.onclick=()=>choose(d.name,'Dashboard');
+      node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();node.onclick()}};
+    }
+    function label(name,x,y,d){
+      const sea=name==='Chennai'?' sea':'';
+      labels.append(svg('text',{x,y:y-1,class:'mapname'+sea},name),svg('text',{x,y:y+11,class:'mapaqi'+sea},d.aqi));
+    }
+    // small nudges keep neighbouring names from overlapping
+    const nudge={Chennai:[24,0],Tiruvallur:[-12,-6],Kancheepuram:[-4,2],Chengalpattu:[4,10],Nagapattinam:[4,8]};
+    for(const [name,[x,y,path]] of Object.entries(SHAPES)){
+      const d=byName[name];if(!d)continue;
+      const shape=svg('path',{d:path,class:'district',fill:COLORS[d.category]});
+      activate(shape,d);shapes.append(shape);
+      const [dx,dy]=nudge[name]||[0,0];label(name,x+dx,y+dy,d);
+    }
+    // districts without a separate boundary in the map data are shown as a marker
+    data.districts.filter(d=>!SHAPES[d.name]).forEach(d=>{
+      const dot=svg('circle',{cx:px(d.lon),cy:py(d.lat),r:7,class:'district',fill:COLORS[d.category]});
+      activate(dot,d);shapes.append(dot);label(d.name,px(d.lon),py(d.lat)+16,d);
+    });
+    s.append(shapes,labels);
+    const mine=DISTRICTS[MINE];
+    if(mine&&px(mine[1])>0&&px(mine[1])<MAP.width&&py(mine[0])>0&&py(mine[0])<MAP.height)
+      s.append(svg('circle',{cx:px(mine[1]),cy:py(mine[0]),r:5,class:'me'}));
+    const legend=el('div','legend');
+    Object.keys(COLORS).forEach(c=>legend.append(pill(c)));
+    return card(legend,info,s,el('div','sub',(mine?'The white dot is your saved location. ':'')+'Each colour is the model estimate at the district headquarters, not an average of the whole district. Mayiladuthurai is shown as a dot. Boundaries are simplified and unofficial.'));
+  }
+
+  function csv(){
+    const rows=[['time_IST','predicted_aqi',...Object.keys(NAMES),'data_source']];
+    report.hourly.forEach(p=>rows.push([p.time,p.aqi,...Object.keys(NAMES).map(k=>p[k]),report.source]));
+    const a=el('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));
+    a.download=report.district+'_forecast.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+
+  const views = {
+    Dashboard(v){
+      const r=report, big=el('div','big',r.aqi);big.style.color=COLORS[r.category];
+      add(v,el('h1','',r.district+' air quality'),el('div','sub','Hour of '+when(r.hour)+' IST · '+(r.source==='live'?'Model estimate (Open-Meteo / CAMS)':'Synthetic sample')),
+        card(big,pill(r.category),el('p','',r.advice),el('div','sub','Main pollutant: '+NAMES[r.main])));
+      const w=r.weather;
+      if(w.temp!=null) v.append(card(el('div','',`🌡 ${Math.round(w.temp)} °C · 💨 ${Math.round(w.wind)} km/h · 💧 ${Math.round(w.humidity)}% · 🌧 ${w.rain} mm`)));
+      v.append(el('h2','','Pollutants, ranked by AQI sub-index'));
+      const g=el('div','grid');
+      r.pollutants.forEach((p,i)=>{
+        const t=el('div','track'),f=el('div'),ratio=p.value/p.limit;
+        f.style.width=Math.min(100,ratio*50)+'%';f.style.background=ratio>1?'#f06a69':ratio>.7?'#f3b62b':'#35c98f';t.append(f);
+        g.append(card(el('strong','',`#${i+1} ${NAMES[p.key]}`),el('div','',`${p.value} ${p.key==='co'?'mg/m³':'µg/m³'} (${p.hours} h average)`),
+          el('div','sub',`Sub-index ${p.sub} · ${ratio>1?'Above':'Within'} limit of ${p.limit}`),t));
+      });
+      add(v,g,el('h2','','Trend: past 48 h (solid) and forecast (dashed)'),card(trendChart()));
+    },
+    Forecast(v){
+      const m=report.metrics, better=m.mae<m.baseline_mae;
+      add(v,el('h1','',report.district+' 72-hour forecast'),el('div','sub','Neural network forecast. Each block shows its highest predicted AQI.'),
+        card(el('div','',`Test error (mean absolute AQI error): model ${m.mae}, "no change" baseline ${m.baseline_mae}.`),
+          el('div','sub',better?'The model beat the simple baseline on recent test data. Errors can still be large.':'The model did NOT beat the simple baseline here, so treat this forecast with caution.')));
+      report.blocks.forEach((b,i)=>{
+        const d=el('details'),s=el('summary'),right=el('span');d.open=i===0;
+        add(right,'AQI '+b.aqi+' ',pill(b.category));add(s,el('span','',when(b.start)+' to '+when(b.end)),right);
+        const u=el('ul');b.factors.forEach(x=>u.append(el('li','',x)));
+        add(d,s,el('p','sub','Weather and time factors (rule-based, not the model\'s reasoning):'),u,el('p','','PM2.5: '+b.pm25+' µg/m³'),el('p','','🩺 '+b.advice));
+        v.append(card(d));
+      });
+      const btn=el('button','primary','⬇ Download CSV');btn.onclick=csv;v.append(card(btn));
+    },
+    async Compare(v){
+      add(v,el('h1','','All districts now'),el('div','sub','Select a district on the map or in the table to open it.'));
+      const wait=card(el('div','','Loading…'));v.append(wait);
+      const data=all||await api('/api/compare');
+      all=data.source==='live'?data:null;
+      if(page!=='Compare'||!wait.isConnected)return;
+      wait.remove();
+      if(data.source==='sample')v.append(card(el('strong','','⚠ This comparison uses synthetic sample data.')));
+      v.append(districtMap(data));
+      const table=el('table'),head=el('tr'),body=el('tbody');
+      ['District','AQI','Category'].forEach(h=>head.append(el('th','',h)));
+      data.districts.forEach(d=>{
+        const tr=el('tr'),name=el('button','',d.name),cat=el('td');name.onclick=()=>choose(d.name,'Dashboard');
+        cat.append(pill(d.category));add(tr,add(el('td'),name),el('td','',d.aqi),cat);body.append(tr);
+      });
+      add(table,add(el('thead'),head),body);v.append(card(table));
+    },
+    Hotspots(v){
+      add(v,el('h1','',report.district+' areas to investigate'),card(el('div','','These are illustrative locations and likely source types. They are not measured and not ranked. Live HCHO detection needs satellite data (Sentinel-5P TROPOMI).')));
+      if(!report.hotspots.length)v.append(card(el('div','','No areas listed for this district yet.')));
+      report.hotspots.forEach(h=>{
+        const a=el('a','','Open in map ↗');a.href='https://www.openstreetmap.org/search?query='+encodeURIComponent(h.name+', Tamil Nadu');a.target='_blank';a.rel='noopener';a.style.color='var(--link)';
+        v.append(card(el('strong','',h.name),el('div','sub',h.type),a));
+      });
+    },
+    Health(v){
+      add(v,el('h1','','Personal health guide'),el('div','sub','General guidance only, not medical advice. In an emergency call 108.'));
+      const who=el('select'),out=el('div');who.setAttribute('aria-label','Who is this for');
+      ['Healthy adult','Child','Older person','Asthma, lung or heart condition','Pregnant'].forEach(x=>who.append(el('option','',x)));
+      const show=()=>{
+        const peak=Math.max(...report.hourly.slice(0,24).map(p=>p.aqi)),sensitive=who.selectedIndex>0,level=Math.max(report.aqi,peak),limit=sensitive?100:200;
+        out.replaceChildren(el('p','',`AQI now ${report.aqi}; predicted 24 h peak ${peak}.`),
+          el('p','',level>limit?'Limit long or hard outdoor activity and prefer cleaner hours.':level>50&&sensitive?'Light outdoor activity is reasonable. Stop if you notice symptoms.':'Normal outdoor activity is reasonable.'),
+          el('p','',level>200?'A well fitted N95 mask is advisable outdoors. Ask a doctor if masks make breathing harder.':'A mask is generally not necessary at this level.'),
+          el('p','sub',who.selectedIndex===3?'Keep your prescribed medicines with you and follow your doctor\'s plan.':''));
+      };
+      who.onchange=show;v.append(card(who,out));show();
+    },
+    About(v){
+      add(v,el('h1','','About this project'),
+        card(el('p','','Forecast: a neural network trained separately for each district on up to 92 days of hourly data. Chat: a small neural intent classifier with prepared answers.'),
+          el('p','','AQI: an estimate using CPCB breakpoints with 24 h averages (8 h for CO and ozone). It is not an official CPCB reading.'),
+          el('p','','Data: Open-Meteo.com, using CAMS air quality forecasts (Copernicus Atmosphere Monitoring Service). Free for non-commercial use.'),
+          el('p','','Privacy: your location is saved in this browser. If you choose “Show air at this point”, the coordinates are sent to Open-Meteo to fetch data.')));
+    }
+  };
+
+  async function render(){
+    [...$('tabs').children].forEach(b=>b.textContent===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+    $('view').replaceChildren();
+    $('banner').style.display=report&&report.source==='sample'?'block':'none';
+    if(!report&&page!=='About'&&page!=='Compare')return;
+    const box=el('div');$('view').append(box);
+    try{await views[page](box)}catch(e){box.append(card(el('div','','Could not load this page. Please reload the page and try again.')))}
+  }
+  let updatedAt = 0, nextAt = 0, busy = false;
+  async function load(silent){
+    const id=++request, name=current;
+    busy=true;
+    if(!silent){report=null;updatedAt=0;render();status('Loading '+name+' and training the model. The first time can take a little while…')}
+    try{
+      const data=await api('/api/report?district='+encodeURIComponent(name));
+      if(id!==request)return;
+      busy=false;
+      nextAt=Date.now()+(data.source==='live'||OFFLINE?REFRESH_MS:60000);
+      // never replace real readings with sample numbers during a background update
+      if(silent&&report&&report.source==='live'&&data.source!=='live'){status('Live update failed. Showing the last live data and retrying in a minute.');return}
+      report=data;updatedAt=Date.now();status('');
+      const y=window.scrollY, selected=$('view').querySelector('select'), choice=selected?selected.selectedIndex:0;
+      const open=[...$('view').querySelectorAll('details')].map(d=>d.open);
+      await render();
+      const again=$('view').querySelector('select');
+      if(silent&&again){again.selectedIndex=choice;again.onchange()}
+      if(silent)$('view').querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);
+      window.scrollTo(0,y);
+    }catch(e){
+      if(id!==request)return;
+      busy=false;nextAt=Date.now()+60000;
+      status('Could not load data. ');const b=el('button','','Retry');b.onclick=()=>load();$('status').append(b);
+    }
+  }
+  function refresh(){cache.clear();all=null;load(!!report)}
+  function tick(){
+    $('clock').textContent=new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
+    const isLive=report&&report.source==='live'&&navigator.onLine&&Date.now()-updatedAt<REFRESH_MS+60000;
+    $('dot').className='dot'+(isLive?'':' stale');
+    if(!updatedAt){$('updated').textContent='Waiting for data…';return}
+    const left=Math.max(0,Math.round((nextAt-Date.now())/1000));
+    const label=!navigator.onLine?'No internet':report.source==='live'?'Live':'Sample data';
+    $('updated').textContent=`${label} · updated ${Math.floor((Date.now()-updatedAt)/60000)} min ago · next in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+    // update on schedule, and as soon as a new hour starts
+    if(!busy&&!document.hidden&&navigator.onLine&&(Date.now()>=nextAt||report.hour!==nowHour()))refresh();
+  }
+  function choose(name,goto){
+    locating++;stopWatching();$('locbox').replaceChildren();
+    current=name;$('district').value=name;store.set('district',name);
+    if(goto){page=goto;location.hash=goto}
+    load();window.scrollTo(0,0);
+  }
+  function km(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)*r/2),y=(c-a)*r;return Math.hypot(x,y)*6371}
+  let watch = null, timer = null;
+  function stopWatching(){
+    if(watch!==null)navigator.geolocation.clearWatch(watch);
+    clearTimeout(timer);watch=null;$('locate').disabled=false;
+  }
+  function addMine(la,lo){
+    DISTRICTS[MINE]=[la,lo];cache.delete(MINE);
+    if(![...$('district').options].some(o=>o.value===MINE))$('district').prepend(el('option','',MINE));
+    store.set('spot',la+','+lo);
+  }
+  function nearest(la,lo){
+    return Object.entries(DISTRICTS).filter(([n])=>n!==MINE).map(([n,c])=>[n,km(la,lo,c[0],c[1])]).sort((a,b)=>a[1]-b[1])[0];
+  }
+  // shows what was found and lets the user confirm or correct it
+  function showLocation(found, message){
+    const box=card(el('strong','','Your location'));
+    const close=()=>$('locbox').replaceChildren();
+    const button=(text,cls,action)=>{const b=el('button',cls,text);b.type='button';b.onclick=action;return b};
+    if(message)box.append(el('p','',message));
+    if(found){
+      const {la,lo,accuracy}=found,[name,dist]=nearest(la,lo);
+      const exact=la.toFixed(4)+', '+lo.toFixed(4);
+      box.append(el('p','',accuracy===null?'Entered: '+exact:`Detected: ${exact} (accurate to about ${accuracy<1000?Math.round(accuracy)+' m':(accuracy/1000).toFixed(1)+' km'})`));
+      const map=el('a','','Check this point on a map ↗');
+      map.href=`https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=12/${la}/${lo}`;map.target='_blank';map.rel='noopener';
+      box.append(map,el('p','sub',`Nearest district headquarters: ${name}, ${Math.round(dist)} km away. Your actual district may be different.`));
+      if(accuracy>5000)box.append(el('p','','⚠ This is a rough position and may be wrong. Check the map, or enter your coordinates below.'));
+      const row=el('div','row');
+      if(la>=6&&la<=37&&lo>=68&&lo<=98)row.append(button('Show air at this point','primary',()=>{close();addMine(la,lo);choose(MINE,'Dashboard')}));
+      if(dist<=60)row.append(button('Use '+name,'',()=>{close();choose(name,'Dashboard')}));
+      box.append(row);
+    }
+    box.append(el('p','sub','Wrong place? In Google Maps, right-click your spot, copy the two numbers and paste them here.'));
+    const input=el('input'),row=el('div','row');input.placeholder='Example: 11.0168, 76.9558';input.setAttribute('aria-label','Latitude, longitude');
+    const manual=()=>{
+      const m=input.value.trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/),la=m?+m[1]:NaN,lo=m?+m[2]:NaN;
+      if(!(la>=6&&la<=37&&lo>=68&&lo<=98)){input.setCustomValidity('Enter latitude, longitude within India');input.reportValidity();return}
+      showLocation({la,lo,accuracy:null});
+    };
+    input.oninput=()=>input.setCustomValidity('');input.onkeydown=e=>{if(e.key==='Enter')manual()};
+    row.append(input,button('Check','',manual),button('Close','',close));box.append(row);
+    $('locbox').replaceChildren(box);
+  }
+  $('locate').onclick=()=>{
+    window.scrollTo(0,0);
+    if(!navigator.geolocation){showLocation(null,'This browser cannot detect location.');return}
+    stopWatching();
+    const id=++locating;let best=null,failure=null;
+    $('locate').disabled=true;
+    $('locbox').replaceChildren(card(el('div','','Finding your location… this can take up to 15 seconds.')));
+    const finish=()=>{
+      if(id!==locating)return;
+      stopWatching();
+      if(best)showLocation({la:best.latitude,lo:best.longitude,accuracy:best.accuracy});
+      else showLocation(null,failure===1?'Location permission is blocked. Allow it in the browser and in your device settings.':'Your location could not be detected. Turn on Wi-Fi and location services, then try again.');
+    };
+    // keep listening and use the most accurate reading received
+    watch=navigator.geolocation.watchPosition(pos=>{
+      if(id!==locating)return;
+      if(!best||pos.coords.accuracy<best.accuracy)best=pos.coords;
+      if(best.accuracy<=100)finish();
+    },err=>{failure=err.code;if(err.code===1)finish()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    timer=setTimeout(finish,15000);
+  };
+  function say(text,me){const m=el('div','msg'+(me?' me':''),text);$('log').append(m);$('log').scrollTop=$('log').scrollHeight;return m}
+  async function ask(text){
+    say(text,true);const wait=say('Thinking…');
+    try{wait.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,district:current})})).reply}
+    catch(e){wait.textContent='Sorry, something went wrong. Please try again.'}
+    $('log').scrollTop=$('log').scrollHeight;
+  }
+  $('chatForm').onsubmit=e=>{e.preventDefault();const t=$('chatText').value.trim();if(t){$('chatText').value='';ask(t)}};
+  function toggleChat(open){$('chat').hidden=!open;$('chatToggle').setAttribute('aria-expanded',open);$('chatToggle').textContent=open?'✕ Close':'💬 Ask AI';if(open)$('chatText').focus()}
+  $('chatToggle').onclick=()=>toggleChat($('chat').hidden);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('chat').hidden)toggleChat(false)});
+  ['Air quality now','Forecast','Best time to walk','Should I wear a mask?','Compare districts'].forEach(q=>{const b=el('button','',q);b.type='button';b.onclick=()=>ask(q);$('chips').append(b)});
+  say('Hi! I can answer simple questions about air quality in your district.');
+  $('theme').onclick=()=>store.set('theme',document.documentElement.classList.toggle('light')?'light':'dark');
+  if(store.get('theme')==='light')document.documentElement.classList.add('light');
+  PAGES.forEach(p=>{const b=el('button','',p);b.onclick=()=>{page=p;location.hash=p;render()};$('tabs').append(b)});
+  window.onhashchange=()=>{const p=location.hash.slice(1);if(PAGES.includes(p)&&p!==page){page=p;render()}};
+  (async()=>{
+    try{districts=await api('/api/districts')}catch(e){status('The app could not start. Please reload the page.');return}
+    Object.keys(districts).forEach(n=>$('district').append(el('option','',n)));
+    const spot=(store.get('spot')||'').split(',').map(Number);
+    if(spot.length===2&&spot.every(Number.isFinite))addMine(spot[0],spot[1]);
+    if(Object.hasOwn(districts,store.get('district')))current=store.get('district');
+    $('district').value=current;$('district').onchange=e=>choose(e.target.value);
+    if(PAGES.includes(location.hash.slice(1)))page=location.hash.slice(1);
+    load();
+    $('refresh').onclick=()=>{if(!busy)refresh()};
+    window.addEventListener('online',()=>{if(!busy)refresh()});
+    setInterval(tick,1000);tick();
+  })();
+}
+
+
+/* ============================================================ login (browser only, for demonstration) */
+const REFRESH_MS = CACHE_MS;
+function login() {
+  const $ = id => document.getElementById(id);
+  const read = (box, key) => { try { return box().getItem(key); } catch (e) { return null; } };
+  const local = () => localStorage, session = () => sessionStorage;
+  let creating = false, started = false;
+  const users = () => { try { return JSON.parse(read(local, 'aqiUsers')) || {}; } catch (e) { return {}; } };
+  const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function hash(password, salt) {
+    const encode = t => new TextEncoder().encode(t);
+    const key = await crypto.subtle.importKey('raw', encode(password), 'PBKDF2', false, ['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encode(salt), iterations: 200000 }, key, 256));
+  }
+  function enter(name) {
+    document.body.className = 'in';
+    $('who').textContent = '👤 ' + name;
+    $('authForm').reset();
+    if (!started) { started = true; client(); }
+  }
+  function mode(create) {
+    creating = create;
+    $('confirmRow').hidden = !create;
+    $('authTitle').textContent = create ? 'Create your account' : 'Sign in to continue';
+    $('authSubmit').textContent = create ? 'Create account' : 'Sign in';
+    $('authSwitch').textContent = create ? 'Have an account? Sign in' : 'New user? Create an account';
+    $('pass').autocomplete = create ? 'new-password' : 'current-password';
+    $('authError').textContent = '';
+  }
+  $('authSwitch').onclick = () => mode(!creating);
+  $('authForm').onsubmit = async event => {
+    event.preventDefault();
+    const name = $('user').value.trim().toLowerCase(), password = $('pass').value;
+    const fail = text => { $('authError').textContent = text; };
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return fail('Username: 3 to 20 letters, numbers or _');
+    if (password.length < 8) return fail('Password must have at least 8 characters.');
+    if (creating && password !== $('pass2').value) return fail('The passwords do not match.');
+    if (!window.crypto || !crypto.subtle) return fail('Open this page in a modern browser, from a file, localhost or https.');
+    const list = users(), exists = Object.hasOwn(list, name);
+    $('authSubmit').disabled = true;
+    try {
+      if (creating) {
+        if (exists) return fail('That username is already taken.');
+        const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+        list[name] = { salt, hash: await hash(password, salt) };
+        localStorage.setItem('aqiUsers', JSON.stringify(list));
+      } else if (!exists || await hash(password, list[name].salt) !== list[name].hash) {
+        return fail('Wrong username or password.');
+      }
+      try { ($('remember').checked ? localStorage : sessionStorage).setItem('aqiSession', name); } catch (e) { /* stays signed in until reload */ }
+      mode(false);
+      enter(name);
+    } catch (e) {
+      fail('Could not save the account. Allow site storage (do not use a private window) and try again.');
+    } finally {
+      $('authSubmit').disabled = false;
+    }
+  };
+  $('logout').onclick = () => {
+    for (const box of [local, session]) { try { box().removeItem('aqiSession'); } catch (e) { /* ignore */ } }
+    location.reload();
+  };
+  const saved = read(session, 'aqiSession') || read(local, 'aqiSession');
+  if (saved && Object.hasOwn(users(), saved)) enter(saved);
+}
+login();
 </script>
-</body>
-</html>
+</body></html>
