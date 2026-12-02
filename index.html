@@ -658,7 +658,7 @@ function client() {
   const PAGES = ['Dashboard','Forecast','Compare','Hotspots','Health','About'];
   const NAMES = {pm25:'PM2.5',pm10:'PM10',no2:'NO₂',so2:'SO₂',co:'CO',o3:'O₃'};
   const COLORS = {Good:'#35c98f',Satisfactory:'#66aaf2',Moderate:'#f3b62b',Poor:'#f28a55','Very Poor':'#f06a69',Severe:'#a897f5'};
-  let districts = {}, current = 'Chennai', page = 'Dashboard', report = null, all = null, request = 0, locating = 0;
+  let districts = {}, current = 'Chennai', page = 'Dashboard', report = null, all = null, request = 0, locating = 0, autoUse = false, here = null;
 
   const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
   function el(tag, cls, text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
@@ -689,6 +689,32 @@ function client() {
     s.append(line(0,split,''),line(split-1,pts.length,'6 4'),svg('line',{x1:X(split-1),x2:X(split-1),y1:10,y2:190,stroke:'var(--warn)'}),
       svg('text',{x:X(split-1)-12,y:210},'Now'),svg('text',{x:40,y:210},'−48 h'),svg('text',{x:550,y:210},'+72 h'));
     return s;
+  }
+
+  // hour-by-hour bars for the full 72 hour forecast, coloured by AQI category
+  function forecastChart(){
+    const pts=report.hourly,w=550/pts.length;
+    const max=Math.max(100,...pts.map(p=>p.aqi))*1.1,Y=v=>190-v/max*175;
+    const s=svg('svg',{viewBox:'0 0 600 220',width:'100%',role:'img','aria-label':'Predicted hourly AQI for the next 72 hours'});
+    for(let i=0;i<=4;i++){const v=Math.round(max*i/4);s.append(svg('line',{x1:40,x2:590,y1:Y(v),y2:Y(v),stroke:'var(--line)'}),svg('text',{x:4,y:Y(v)+4},v))}
+    pts.forEach((p,i)=>{
+      const r=svg('rect',{x:40+i*w+.5,y:Y(p.aqi),width:Math.max(1,w-1),height:190-Y(p.aqi),fill:COLORS[category(p.aqi)]});
+      r.append(svg('title',{},when(p.time)+': AQI '+p.aqi));s.append(r);
+    });
+    [0,24,48].forEach(d=>s.append(svg('text',{x:40+d*w,y:210},when(pts[d].time))));
+    return s;
+  }
+  // one summary card for each of the three forecast days
+  function forecastDays(){
+    const g=el('div','grid');
+    [0,1,2].forEach(d=>{
+      const part=report.hourly.slice(d*24,d*24+24),a=part.map(p=>p.aqi),peak=Math.max(...a);
+      const label=new Date(part[0].time+'+05:30').toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'short'});
+      const big=el('div','big',peak);big.style.color=COLORS[category(peak)];big.style.fontSize='40px';
+      g.append(card(el('strong','',label),big,pill(category(peak)),
+        el('div','sub',`Peak AQI · low ${Math.min(...a)} · average ${Math.round(mean(a))}`)));
+    });
+    return g;
   }
 
   function districtMap(data){
@@ -760,6 +786,9 @@ function client() {
       add(v,el('h1','',report.district+' 72-hour forecast'),el('div','sub','Neural network forecast. Each block shows its highest predicted AQI.'),
         card(el('div','',`Test error (mean absolute AQI error): model ${m.mae}, "no change" baseline ${m.baseline_mae}.`),
           el('div','sub',better?'The model beat the simple baseline on recent test data. Errors can still be large.':'The model did NOT beat the simple baseline here, so treat this forecast with caution.')));
+      v.append(el('h2','','Next 72 hours, day by day'),forecastDays(),
+        el('h2','','Next 72 hours, hour by hour'),card(forecastChart()),
+        el('h2','','Every 6 hours, with likely factors'));
       report.blocks.forEach((b,i)=>{
         const d=el('details'),s=el('summary'),right=el('span');d.open=i===0;
         add(right,'AQI '+b.aqi+' ',pill(b.category));add(s,el('span','',when(b.start)+' to '+when(b.end)),right);
@@ -796,14 +825,33 @@ function client() {
     },
     Health(v){
       add(v,el('h1','','Personal health guide'),el('div','sub','General guidance only, not medical advice. In an emergency call 108.'));
+      // where the advice applies: detected location or the chosen district
+      const usingHere=report.district===MINE&&DISTRICTS[MINE];
+      const place=card(el('strong','','📍 Advice for: '+(usingHere?hereName()+' (your detected location)':report.district)));
+      if(usingHere&&here&&here.accuracy!=null)place.append(el('div','sub',`Detected position accurate to about ${here.accuracy<1000?Math.round(here.accuracy)+' m':(here.accuracy/1000).toFixed(1)+' km'}.`));
+      else if(!usingHere)place.append(el('div','sub','Chosen from the district list. Press the button to use where you are now.'));
+      const detect=el('button','primary','📍 Detect my current location');
+      detect.style.marginTop='10px';detect.onclick=()=>{autoUse=true;$('locate').click()};
+      place.append(detect);v.append(place);
       const who=el('select'),out=el('div');who.setAttribute('aria-label','Who is this for');
       ['Healthy adult','Child','Older person','Asthma, lung or heart condition','Pregnant'].forEach(x=>who.append(el('option','',x)));
+      const TIPS=['Exercise at the cleaner time shown below.',
+        'Keep outdoor play short, and away from busy roads, when AQI is above 100.',
+        'Avoid the morning and evening traffic hours and keep regular medicines at hand.',
+        'Keep your inhaler or prescribed medicines with you and follow your doctor\'s plan.',
+        'Avoid busy roads and smoke. See a doctor if you feel breathless or dizzy.'];
       const show=()=>{
-        const peak=Math.max(...report.hourly.slice(0,24).map(p=>p.aqi)),sensitive=who.selectedIndex>0,level=Math.max(report.aqi,peak),limit=sensitive?100:200;
-        out.replaceChildren(el('p','',`AQI now ${report.aqi}; predicted 24 h peak ${peak}.`),
+        const r=report,next=r.hourly.slice(0,24),peak=Math.max(...next.map(p=>p.aqi)),peak72=Math.max(...r.hourly.map(p=>p.aqi));
+        const day=next.filter(p=>hourOf(p.time)>=5&&hourOf(p.time)<=20),best=day.length?day.reduce((a,p)=>p.aqi<a.aqi?p:a):null;
+        const sensitive=who.selectedIndex>0,level=Math.max(r.aqi,peak),limit=sensitive?100:200;
+        const head=el('p','',`AQI now ${r.aqi} `);head.append(pill(r.category),` · main pollutant ${NAMES[r.main]}`);
+        const w=r.weather,weather=w&&w.temp!=null?el('p','sub',`Now: ${Math.round(w.temp)} °C, wind ${Math.round(w.wind)} km/h, humidity ${Math.round(w.humidity)}%.`):el('p','sub','');
+        out.replaceChildren(head,el('p','',r.advice),
+          el('p','',`Predicted peak: ${peak} in the next 24 h, ${peak72} in the next 72 h.`),
           el('p','',level>limit?'Limit long or hard outdoor activity and prefer cleaner hours.':level>50&&sensitive?'Light outdoor activity is reasonable. Stop if you notice symptoms.':'Normal outdoor activity is reasonable.'),
+          el('p','',best?`Cleaner time to be outside today: about ${when(best.time)} (predicted AQI ${best.aqi}).`:'Daytime cleaner hours are not available.'),
           el('p','',level>200?'A well fitted N95 mask is advisable outdoors. Ask a doctor if masks make breathing harder.':'A mask is generally not necessary at this level.'),
-          el('p','sub',who.selectedIndex===3?'Keep your prescribed medicines with you and follow your doctor\'s plan.':''));
+          el('p','sub','🩺 '+TIPS[who.selectedIndex]),weather);
       };
       who.onchange=show;v.append(card(who,out));show();
     },
@@ -868,7 +916,28 @@ function client() {
     if(goto){page=goto;location.hash=goto}
     load();window.scrollTo(0,0);
   }
+
+  /* ---------------------------------------------------------- location */
+  // Distance in km between two latitude/longitude points (flat-earth approximation, fine for short ranges)
   function km(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)*r/2),y=(c-a)*r;return Math.hypot(x,y)*6371}
+  // Map pixel position of a latitude/longitude (same projection as the district map)
+  const mapX=lon=>10+(lon-MAP.lon)*MAP.kx, mapY=lat=>10+(MAP.lat-lat)*MAP.ky;
+  // Returns the district whose boundary contains the point, or null if none does.
+  function districtAt(la,lo){
+    const x=mapX(lo), y=mapY(la);
+    for(const [name,[,,path]] of Object.entries(SHAPES)){
+      for(const ring of path.split('M').slice(1)){
+        const pts=ring.replace(/Z/g,'').split('L').map(p=>p.split(',').map(Number));
+        let inside=false;
+        for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+          const [xi,yi]=pts[i],[xj,yj]=pts[j];
+          if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+        }
+        if(inside)return name;
+      }
+    }
+    return null;
+  }
   let watch = null, timer = null;
   function stopWatching(){
     if(watch!==null)navigator.geolocation.clearWatch(watch);
@@ -889,20 +958,25 @@ function client() {
     const button=(text,cls,action)=>{const b=el('button',cls,text);b.type='button';b.onclick=action;return b};
     if(message)box.append(el('p','',message));
     if(found){
-      const {la,lo,accuracy}=found,[name,dist]=nearest(la,lo);
+      const {la,lo,accuracy}=found,[near,dist]=nearest(la,lo),inside=districtAt(la,lo),name=inside||near;
+      const rough=accuracy!==null&&accuracy>5000;
       const exact=la.toFixed(4)+', '+lo.toFixed(4);
       box.append(el('p','',accuracy===null?'Entered: '+exact:`Detected: ${exact} (accurate to about ${accuracy<1000?Math.round(accuracy)+' m':(accuracy/1000).toFixed(1)+' km'})`));
       const map=el('a','','Check this point on a map ↗');
       map.href=`https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=12/${la}/${lo}`;map.target='_blank';map.rel='noopener';
-      box.append(map,el('p','sub',`Nearest district headquarters: ${name}, ${Math.round(dist)} km away. Your actual district may be different.`));
-      if(accuracy>5000)box.append(el('p','','⚠ This is a rough position and may be wrong. Check the map, or enter your coordinates below.'));
-      const row=el('div','row');
-      if(la>=6&&la<=37&&lo>=68&&lo<=98)row.append(button('Show air at this point','primary',()=>{close();addMine(la,lo);choose(MINE,'Dashboard')}));
-      if(dist<=60)row.append(button('Use '+name,'',()=>{close();choose(name,'Dashboard')}));
-      box.append(row);
+      box.append(map,el('p','sub',inside?`This point lies inside ${inside} district.`
+        :`Not inside a mapped district boundary. Nearest district headquarters: ${near}, ${Math.round(dist)} km away.`));
+      if(rough){
+        box.append(el('p','','⚠ This is only a rough guess (your browser used Wi-Fi or your internet address, not GPS). It can be 50 to 300 km wrong. Pick your district from the list at the top, or type your coordinates below.'));
+      }else{
+        const row=el('div','row');
+        if(la>=6&&la<=37&&lo>=68&&lo<=98)row.append(button('Show air at this point','primary',()=>{close();applyHere({la,lo,accuracy})}));
+        if(inside||dist<=60)row.append(button('Use '+name,'',()=>{close();here=null;choose(name,page)}));
+        box.append(row);
+      }
     }
     box.append(el('p','sub','Wrong place? In Google Maps, right-click your spot, copy the two numbers and paste them here.'));
-    const input=el('input'),row=el('div','row');input.placeholder='Example: 11.0168, 76.9558';input.setAttribute('aria-label','Latitude, longitude');
+    const input=el('input'),row=el('div','row');input.placeholder='Example: 10.7905, 78.7047';input.setAttribute('aria-label','Latitude, longitude');
     const manual=()=>{
       const m=input.value.trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/),la=m?+m[1]:NaN,lo=m?+m[2]:NaN;
       if(!(la>=6&&la<=37&&lo>=68&&lo<=98)){input.setCustomValidity('Enter latitude, longitude within India');input.reportValidity();return}
@@ -912,27 +986,47 @@ function client() {
     row.append(input,button('Check','',manual),button('Close','',close));box.append(row);
     $('locbox').replaceChildren(box);
   }
+  // Use a detected or typed point as "My location" and stay on the current page
+  function applyHere(f){
+    here={la:f.la,lo:f.lo,accuracy:f.accuracy};
+    $('locbox').replaceChildren();addMine(f.la,f.lo);choose(MINE,page);
+  }
+  // District name for the saved "My location" point
+  function hereName(){
+    const p=DISTRICTS[MINE];if(!p)return null;
+    const inside=districtAt(p[0],p[1]);
+    return inside?inside+' district':nearest(p[0],p[1])[0]+' (nearest district)';
+  }
   $('locate').onclick=()=>{
+    const auto=autoUse;autoUse=false;     // set by the Health page button: apply an accurate reading automatically
     window.scrollTo(0,0);
     if(!navigator.geolocation){showLocation(null,'This browser cannot detect location.');return}
+    if(window.isSecureContext===false){showLocation(null,'Location only works from https or localhost. Open the page that way, or enter coordinates below.');return}
     stopWatching();
     const id=++locating;let best=null,failure=null;
     $('locate').disabled=true;
-    $('locbox').replaceChildren(card(el('div','','Finding your location… this can take up to 15 seconds.')));
+    $('locbox').replaceChildren(card(el('div','','Finding your location… this can take up to 20 seconds.')));
     const finish=()=>{
       if(id!==locating)return;
       stopWatching();
-      if(best)showLocation({la:best.latitude,lo:best.longitude,accuracy:best.accuracy});
+      if(best){
+        const found={la:best.latitude,lo:best.longitude,accuracy:best.accuracy};
+        if(auto&&best.accuracy<=5000)applyHere(found);
+        else showLocation(found);
+      }
       else showLocation(null,failure===1?'Location permission is blocked. Allow it in the browser and in your device settings.':'Your location could not be detected. Turn on Wi-Fi and location services, then try again.');
     };
     // keep listening and use the most accurate reading received
     watch=navigator.geolocation.watchPosition(pos=>{
       if(id!==locating)return;
-      if(!best||pos.coords.accuracy<best.accuracy)best=pos.coords;
-      if(best.accuracy<=100)finish();
-    },err=>{failure=err.code;if(err.code===1)finish()},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
-    timer=setTimeout(finish,15000);
+      const c=pos.coords;
+      if(!best||c.accuracy<best.accuracy)best={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy};
+      if(best.accuracy<=150)finish();
+    },err=>{failure=err.code;if(err.code===1)finish()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    timer=setTimeout(finish,20000);
   };
+
+  /* ---------------------------------------------------------- chat */
   function say(text,me){const m=el('div','msg'+(me?' me':''),text);$('log').append(m);$('log').scrollTop=$('log').scrollHeight;return m}
   async function ask(text){
     say(text,true);const wait=say('Thinking…');
